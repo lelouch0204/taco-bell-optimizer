@@ -8,8 +8,9 @@ async function refresh() {
   $("count").textContent = menuSnapshot ? `${menuSnapshot.completeness.uniqueProductCount} products in ${menuSnapshot.completeness.categoryCount} categories` : capture.responses.length;
   $("bytes").textContent = readableBytes(bytes);
   const config = menuSnapshot?.completeness.configuration;
+  const comboRules = menuSnapshot?.comboRuleCoverage;
   $("status").textContent = menuSnapshot
-    ? `Catalog complete. ${menuSnapshot.combos.length} combos/party packs found. Configuration details: ${config.capturedProductCount}/${config.requiredProductCount}.`
+    ? `Catalog complete. ${menuSnapshot.combos.length} combos/party packs found. Rules: ${comboRules.baseline} baseline, ${comboRules.session} live, ${comboRules.missing} unknown. Configuration details: ${config.capturedProductCount}/${config.requiredProductCount}.`
     : "No complete menu-catalog response captured yet.";
 }
 $("refresh").addEventListener("click", refresh);
@@ -20,6 +21,12 @@ $("capture-config").addEventListener("click", async () => {
   const result = await chrome.runtime.sendMessage({ type: "crawl-configurations", productCodes });
   $("status").textContent = result.ok ? `Capturing details for ${result.total} configurable products…` : result.error;
 });
+$("capture-unknown-combos").addEventListener("click", async () => {
+  const result = await chrome.runtime.sendMessage({ type: "capture-unknown-combo-rules" });
+  $("status").textContent = result.ok
+    ? result.total ? `Capturing rules for ${result.total} unknown combos…` : "Every available combo has a baseline or session rule."
+    : result.error;
+});
 $("clear").addEventListener("click", async () => { await chrome.runtime.sendMessage({ type: "clear-capture" }); refresh(); });
 function downloadJson(data, prefix) {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
@@ -29,6 +36,10 @@ function downloadJson(data, prefix) {
 $("export").addEventListener("click", async () => {
   const { capture, menuSnapshot } = await getCapture();
   downloadJson(menuSnapshot || capture, "taco-bell-menu-catalog");
+});
+$("export-combo-rules").addEventListener("click", async () => {
+  const rules = await chrome.runtime.sendMessage({ type: "get-session-combo-rules" });
+  downloadJson(rules, "taco-bell-combo-rules-candidate");
 });
 $("export-raw").addEventListener("click", async () => {
   const { capture } = await getCapture();
