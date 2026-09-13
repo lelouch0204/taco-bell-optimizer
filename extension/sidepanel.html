@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="sidepanel.css"><title>Menu Collector</title></head>
+  <body>
+    <main>
+      <h1>Menu Collector</h1>
+      <p id="status">Reading captured menu responses…</p>
+      <dl><dt>Menu catalog</dt><dd id="count">0</dd><dt>Stored data</dt><dd id="bytes">0 B</dd></dl>
+      <p class="hint">The catalog request provides all products and combo defaults. Next, open each customizable product or combo so we can capture its selectable options.</p>
+      <div class="actions"><button id="refresh">Refresh</button><button id="capture-config">Capture all configurations</button><button id="export">Export catalog</button><button id="export-raw">Export diagnostics</button><button id="clear" class="danger">Clear</button></div>
+    </main>
+    <script src="sidepanel.js"></script>
+  </body>
+</html>

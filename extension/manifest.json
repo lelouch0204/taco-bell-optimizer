@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "Taco Bell Menu Collector",
+  "version": "0.1.0",
+  "description": "Captures a store-specific Taco Bell menu snapshot for order optimization.",
+  "permissions": ["storage", "unlimitedStorage", "sidePanel"],
+  "host_permissions": ["https://*.tacobell.com/*"],
+  "background": { "service_worker": "service-worker.js", "type": "module" },
+  "action": { "default_title": "Taco Bell Menu Collector" },
+  "side_panel": { "default_path": "sidepanel.html" },
+  "content_scripts": [
+    {
+      "matches": ["https://*.tacobell.com/*"],
+      "js": ["page-recorder.js"],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://*.tacobell.com/*"],
+      "js": ["content-bridge.js"],
+      "run_at": "document_start"
+    }
+  ]
+}
