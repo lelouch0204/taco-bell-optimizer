@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Taco Bell combo compatibility rules",
+  "type": "object",
+  "required": ["schemaVersion", "generatedAt", "source", "combos"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "generatedAt": { "type": ["string", "null"] },
+    "source": { "type": "object" },
+    "combos": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/comboRule" }
+    }
+  },
+  "$defs": {
+    "comboRule": {
+      "type": "object",
+      "required": ["comboCode", "name", "selectionMode", "slots"],
+      "properties": {
+        "comboCode": { "type": "string" },
+        "name": { "type": "string" },
+        "selectionMode": { "enum": ["selectable", "fixed"] },
+        "slots": { "type": "array", "items": { "$ref": "#/$defs/slotRule" } }
+      }
+    },
+    "slotRule": {
+      "type": "object",
+      "required": ["slotKey", "position", "minimumQuantity", "maximumQuantity", "defaultProductCode", "allowedProductCodes"],
+      "properties": {
+        "slotKey": { "type": "string" },
+        "groupId": { "type": ["string", "null"] },
+        "position": { "type": "integer", "minimum": 0 },
+        "minimumQuantity": { "type": ["number", "null"] },
+        "maximumQuantity": { "type": ["number", "null"] },
+        "defaultProductCode": { "type": ["string", "null"] },
+        "allowedProductCodes": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

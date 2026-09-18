@@ -1,9 +1,2590 @@
 {
   "schemaVersion": 1,
-  "generatedAt": null,
+  "generatedAt": "2026-09-13T19:59:44.639Z",
   "source": {
-    "description": "Reviewed Taco Bell product-detail captures",
-    "ruleSetVersion": "uninitialized"
+    "description": "Initial generic Taco Bell product-detail capture; static compatibility only.",
+    "ruleSetVersion": "initial-generic"
   },
-  "combos": {}
+  "combos": {
+    "21200": {
+      "comboCode": "21200",
+      "name": "Supreme Taco Party Pack",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "22111",
+            "22101"
+          ],
+          "defaultProductCode": "22101",
+          "groupId": "29",
+          "maximumQuantity": 6,
+          "minimumQuantity": 6,
+          "position": 0,
+          "slotKey": "group-01-22101-21200-29"
+        },
+        {
+          "allowedProductCodes": [
+            "22111",
+            "22101"
+          ],
+          "defaultProductCode": "22101",
+          "groupId": "29",
+          "maximumQuantity": 6,
+          "minimumQuantity": 6,
+          "position": 1,
+          "slotKey": "group-07-22101-21200-29"
+        }
+      ]
+    },
+    "21201": {
+      "comboCode": "21201",
+      "name": "Supreme Soft Taco Party Pack",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "22111"
+          ],
+          "defaultProductCode": "22111",
+          "groupId": "109",
+          "maximumQuantity": 6,
+          "minimumQuantity": 6,
+          "position": 0,
+          "slotKey": "group-01-22111-21201-109"
+        },
+        {
+          "allowedProductCodes": [
+            "22111"
+          ],
+          "defaultProductCode": "22111",
+          "groupId": "109",
+          "maximumQuantity": 6,
+          "minimumQuantity": 6,
+          "position": 1,
+          "slotKey": "group-07-22111-21201-109"
+        }
+      ]
+    },
+    "21210": {
+      "comboCode": "21210",
+      "name": "Drinks Party Pack",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "1002Main",
+            "1007Main",
+            "1107Main",
+            "1012Main",
+            "1027Main",
+            "1110Main",
+            "1099Main",
+            "1219Main",
+            "1077Main",
+            "1062Main",
+            "1072Main",
+            "1153Main",
+            "1147Main",
+            "3077Main",
+            "3782Main"
+          ],
+          "defaultProductCode": "22901",
+          "groupId": "219",
+          "maximumQuantity": 1,
+          "minimumQuantity": 1,
+          "position": 0,
+          "slotKey": "group-01-22901-21210-219"
+        },
+        {
+          "allowedProductCodes": [
+            "1002Main",
+            "1007Main",
+            "1107Main",
+            "1012Main",
+            "1027Main",
+            "1110Main",
+            "1099Main",
+            "1219Main",
+            "1077Main",
+            "1062Main",
+            "1072Main",
+            "1153Main",
+            "1147Main",
+            "3077Main",
+            "3782Main"
+          ],
+          "defaultProductCode": "22901",
+          "groupId": "219",
+          "maximumQuantity": 1,
+          "minimumQuantity": 1,
+          "position": 1,
+          "slotKey": "group-02-22901-21210-219"
+        },
+        {
+          "allowedProductCodes": [
+            "1002Main",
+            "1007Main",
+            "1107Main",
+            "1012Main",
+            "1027Main",
+            "1110Main",
+            "1099Main",
+            "1219Main",
+            "1077Main",
+            "1062Main",
+            "1072Main",
+            "1153Main",
+            "1147Main",
+            "3077Main",
+            "3782Main"
+          ],
+          "defaultProductCode": "22901",
+          "groupId": "219",
+          "maximumQuantity": 1,
+          "minimumQuantity": 1,
+          "position": 2,
+          "slotKey": "group-03-22901-21210-219"
+        },
+        {
+          "allowedProductCodes": [
+            "1002Main",
+            "1007Main",
+            "1107Main",
+            "1012Main",
+            "1027Main",
+            "1110Main",
+            "1099Main",
+            "1219Main",
+            "1077Main",
+            "1062Main",
+            "1072Main",
+            "1153Main",
+            "1147Main",
+            "3077Main",
+            "3782Main"
+          ],
+          "defaultProductCode": "22901",
+          "groupId": "219",
+          "maximumQuantity": 1,
+          "minimumQuantity": 1,
+          "position": 3,
+          "slotKey": "group-04-22901-21210-219"
+        }
+      ]
+    },
+    "22187": {
+      "comboCode": "22187",
+      "name": "Soft Taco Party Pack",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "22110",
+            "22100"
+          ],
+          "defaultProductCode": "22110",
+          "groupId": "108",
+          "maximumQuantity": 6,
+          "minimumQuantity": 6,
+          "position": 0,
+          "slotKey": "group-01-22110-22187-108"
+        },
+        {
+          "allowedProductCodes": [
+            "22110",
+            "22100"
+          ],
+          "defaultProductCode": "22110",
+          "groupId": "108",
+          "maximumQuantity": 6,
+          "minimumQuantity": 6,
+          "position": 1,
+          "slotKey": "group-07-22110-22187-108"
+        }
+      ]
+    },
+    "22189": {
+      "comboCode": "22189",
+      "name": "Taco Party Pack",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "22110",
+            "22100"
+          ],
+          "defaultProductCode": "22100",
+          "groupId": "30",
+          "maximumQuantity": 6,
+          "minimumQuantity": 6,
+          "position": 0,
+          "slotKey": "group-01-22100-22189-30"
+        },
+        {
+          "allowedProductCodes": [
+            "22110",
+            "22100"
+          ],
+          "defaultProductCode": "22100",
+          "groupId": "30",
+          "maximumQuantity": 6,
+          "minimumQuantity": 6,
+          "position": 1,
+          "slotKey": "group-07-22100-22189-30"
+        }
+      ]
+    },
+    "22603": {
+      "comboCode": "22603",
+      "name": "3 Crunchy Tacos Supreme® Combo",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "1634Main",
+            "3660Main",
+            "3669Main",
+            "3717Main",
+            "3718Main",
+            "3719Main",
+            "1002Main",
+            "1007Main",
+            "1107Main",
+            "1072Main",
+            "1012Main",
+            "1147Main",
+            "1027Main",
+            "1110Main",
+            "1062Main",
+            "1153Main",
+            "1099Main",
+            "1219Main",
+            "1077Main",
+            "1440Main",
+            "1527Main",
+            "1280Main",
+            "1534Main",
+            "1281Main",
+            "3077Main",
+            "3704Main",
+            "3707Main",
+            "3782Main",
+            "3786Main",
+            "3789Main",
+            "3792Main",
+            "2426Main"
+          ],
+          "defaultProductCode": "22902",
+          "groupId": "1",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 0,
+          "slotKey": "group-01-22902-22603-1"
+        },
+        {
+          "allowedProductCodes": [
+            "22100",
+            "22111",
+            "22110",
+            "22173",
+            "22172",
+            "22101"
+          ],
+          "defaultProductCode": "22101",
+          "groupId": "4",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 1,
+          "slotKey": "group-02-22101-22603-4"
+        },
+        {
+          "allowedProductCodes": [
+            "22100",
+            "22111",
+            "22110",
+            "22173",
+            "22172",
+            "22101"
+          ],
+          "defaultProductCode": "22101",
+          "groupId": "4",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 2,
+          "slotKey": "group-03-22101-22603-4"
+        },
+        {
+          "allowedProductCodes": [
+            "22100",
+            "22111",
+            "22110",
+            "22173",
+            "22172",
+            "22101"
+          ],
+          "defaultProductCode": "22101",
+          "groupId": "4",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 3,
+          "slotKey": "group-04-22101-22603-4"
+        }
+      ]
+    },
+    "22604": {
+      "comboCode": "22604",
+      "name": "Mexican Pizza Combo",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "1491Main",
+            "1634Main",
+            "3660Main",
+            "3669Main",
+            "3717Main",
+            "3718Main",
+            "3719Main",
+            "1002Main",
+            "1007Main",
+            "1107Main",
+            "1072Main",
+            "1012Main",
+            "1147Main",
+            "1027Main",
+            "1110Main",
+            "1062Main",
+            "1153Main",
+            "1099Main",
+            "1219Main",
+            "1077Main",
+            "1440Main",
+            "1527Main",
+            "1280Main",
+            "1534Main",
+            "1281Main",
+            "3077Main",
+            "2077Main",
+            "3704Main",
+            "3707Main",
+            "3782Main",
+            "3786Main",
+            "3789Main",
+            "3792Main",
+            "2426Main",
+            "2452Main",
+            "3822Main",
+            "3821Main",
+            "3820Main"
+          ],
+          "defaultProductCode": "22902",
+          "groupId": "1",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 0,
+          "slotKey": "group-01-22902-22604-1"
+        },
+        {
+          "allowedProductCodes": [
+            "22303",
+            "23326"
+          ],
+          "defaultProductCode": "22303",
+          "groupId": "10",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 1,
+          "slotKey": "group-02-22303-22604-10"
+        },
+        {
+          "allowedProductCodes": [
+            "22111",
+            "22173",
+            "22101",
+            "22110",
+            "22172",
+            "22100"
+          ],
+          "defaultProductCode": "22101",
+          "groupId": "9",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 2,
+          "slotKey": "group-03-22101-22604-9"
+        },
+        {
+          "allowedProductCodes": [
+            "22111",
+            "22173",
+            "22101",
+            "22110",
+            "22172",
+            "22100"
+          ],
+          "defaultProductCode": "22101",
+          "groupId": "9",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 3,
+          "slotKey": "group-04-22101-22604-9"
+        }
+      ]
+    },
+    "22607": {
+      "comboCode": "22607",
+      "name": "Chicken Quesadilla Combo",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "1634Main",
+            "3660Main",
+            "3669Main",
+            "3717Main",
+            "3718Main",
+            "3719Main",
+            "1002Main",
+            "1007Main",
+            "1107Main",
+            "1072Main",
+            "1012Main",
+            "1147Main",
+            "1027Main",
+            "1110Main",
+            "1062Main",
+            "1153Main",
+            "1099Main",
+            "1219Main",
+            "1077Main",
+            "1440Main",
+            "1527Main",
+            "1280Main",
+            "1534Main",
+            "1281Main",
+            "3077Main",
+            "3704Main",
+            "3707Main",
+            "3782Main",
+            "3786Main",
+            "3789Main",
+            "3792Main",
+            "2426Main"
+          ],
+          "defaultProductCode": "22902",
+          "groupId": "1",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 0,
+          "slotKey": "group-01-22902-22607-1"
+        },
+        {
+          "allowedProductCodes": [
+            "22321",
+            "22322",
+            "22320"
+          ],
+          "defaultProductCode": "22321",
+          "groupId": "13",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 1,
+          "slotKey": "group-02-22321-22607-13"
+        },
+        {
+          "allowedProductCodes": [
+            "22100",
+            "22101",
+            "22110",
+            "22111",
+            "22172",
+            "22173"
+          ],
+          "defaultProductCode": "22100",
+          "groupId": "14",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 2,
+          "slotKey": "group-03-22100-22607-14"
+        }
+      ]
+    },
+    "22608": {
+      "comboCode": "22608",
+      "name": "3 Crunchy Tacos Combo",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "1491Main",
+            "1634Main",
+            "3660Main",
+            "3669Main",
+            "3717Main",
+            "3718Main",
+            "3719Main",
+            "1002Main",
+            "1007Main",
+            "1107Main",
+            "1072Main",
+            "1012Main",
+            "1147Main",
+            "1027Main",
+            "1110Main",
+            "1062Main",
+            "1153Main",
+            "1099Main",
+            "1219Main",
+            "1077Main",
+            "1440Main",
+            "1527Main",
+            "1280Main",
+            "1534Main",
+            "1281Main",
+            "3077Main",
+            "2077Main",
+            "3704Main",
+            "3707Main",
+            "3782Main",
+            "3786Main",
+            "3789Main",
+            "3792Main",
+            "2426Main"
+          ],
+          "defaultProductCode": "22902",
+          "groupId": "1",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 0,
+          "slotKey": "group-01-22902-22608-1"
+        },
+        {
+          "allowedProductCodes": [
+            "22100",
+            "22101",
+            "22110",
+            "22111",
+            "22172",
+            "22173"
+          ],
+          "defaultProductCode": "22100",
+          "groupId": "14",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 1,
+          "slotKey": "group-02-22100-22608-14"
+        },
+        {
+          "allowedProductCodes": [
+            "22100",
+            "22101",
+            "22110",
+            "22111",
+            "22172",
+            "22173"
+          ],
+          "defaultProductCode": "22100",
+          "groupId": "14",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 2,
+          "slotKey": "group-03-22100-22608-14"
+        },
+        {
+          "allowedProductCodes": [
+            "22100",
+            "22101",
+            "22110",
+            "22111",
+            "22172",
+            "22173"
+          ],
+          "defaultProductCode": "22100",
+          "groupId": "14",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 3,
+          "slotKey": "group-04-22100-22608-14"
+        }
+      ]
+    },
+    "22609": {
+      "comboCode": "22609",
+      "name": "Crunchwrap Supreme® Combo",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "1634Main",
+            "3660Main",
+            "3669Main",
+            "3717Main",
+            "3718Main",
+            "3719Main",
+            "1002Main",
+            "1007Main",
+            "1107Main",
+            "1072Main",
+            "1012Main",
+            "1147Main",
+            "1027Main",
+            "1110Main",
+            "1062Main",
+            "1153Main",
+            "1099Main",
+            "1219Main",
+            "1077Main",
+            "1440Main",
+            "1527Main",
+            "1280Main",
+            "1534Main",
+            "1281Main",
+            "3077Main",
+            "3704Main",
+            "3707Main",
+            "3782Main",
+            "3786Main",
+            "3789Main",
+            "3792Main",
+            "2426Main"
+          ],
+          "defaultProductCode": "22902",
+          "groupId": "1",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 0,
+          "slotKey": "group-01-22902-22609-1"
+        },
+        {
+          "allowedProductCodes": [
+            "22362",
+            "26051"
+          ],
+          "defaultProductCode": "22362",
+          "groupId": "15",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 1,
+          "slotKey": "group-02-22362-22609-15"
+        },
+        {
+          "allowedProductCodes": [
+            "22100",
+            "22101",
+            "22110",
+            "22111",
+            "22172",
+            "22173"
+          ],
+          "defaultProductCode": "22100",
+          "groupId": "14",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 2,
+          "slotKey": "group-03-22100-22609-14"
+        }
+      ]
+    },
+    "22637": {
+      "comboCode": "22637",
+      "name": "3 Doritos® Locos Tacos Combo",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "1491Main",
+            "1634Main",
+            "3660Main",
+            "3669Main",
+            "3717Main",
+            "3718Main",
+            "3719Main",
+            "1002Main",
+            "1007Main",
+            "1107Main",
+            "1072Main",
+            "1012Main",
+            "1147Main",
+            "1027Main",
+            "1110Main",
+            "1062Main",
+            "1153Main",
+            "1099Main",
+            "1219Main",
+            "1077Main",
+            "1440Main",
+            "1527Main",
+            "1280Main",
+            "1534Main",
+            "1281Main",
+            "3077Main",
+            "2077Main",
+            "3704Main",
+            "3707Main",
+            "3782Main",
+            "3786Main",
+            "3789Main",
+            "3792Main",
+            "2426Main"
+          ],
+          "defaultProductCode": "22902",
+          "groupId": "1",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 0,
+          "slotKey": "group-01-22902-22637-1"
+        },
+        {
+          "allowedProductCodes": [
+            "22172",
+            "22173",
+            "22101",
+            "22111",
+            "22100",
+            "22110"
+          ],
+          "defaultProductCode": "22172",
+          "groupId": "18",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 1,
+          "slotKey": "group-02-22172-22637-18"
+        },
+        {
+          "allowedProductCodes": [
+            "22172",
+            "22173",
+            "22101",
+            "22111",
+            "22100",
+            "22110"
+          ],
+          "defaultProductCode": "22172",
+          "groupId": "18",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 2,
+          "slotKey": "group-03-22172-22637-18"
+        },
+        {
+          "allowedProductCodes": [
+            "22172",
+            "22173",
+            "22101",
+            "22111",
+            "22100",
+            "22110"
+          ],
+          "defaultProductCode": "22172",
+          "groupId": "18",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 3,
+          "slotKey": "group-04-22172-22637-18"
+        }
+      ]
+    },
+    "22701": {
+      "comboCode": "22701",
+      "name": "3 Doritos® Locos Tacos Supreme Combo",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "1634Main",
+            "3660Main",
+            "3669Main",
+            "3717Main",
+            "3718Main",
+            "3719Main",
+            "1002Main",
+            "1007Main",
+            "1107Main",
+            "1072Main",
+            "1012Main",
+            "1147Main",
+            "1027Main",
+            "1110Main",
+            "1062Main",
+            "1153Main",
+            "1099Main",
+            "1219Main",
+            "1077Main",
+            "1440Main",
+            "1527Main",
+            "1280Main",
+            "1534Main",
+            "1281Main",
+            "3077Main",
+            "3704Main",
+            "3707Main",
+            "3782Main",
+            "3786Main",
+            "3789Main",
+            "3792Main",
+            "2426Main"
+          ],
+          "defaultProductCode": "22902",
+          "groupId": "1",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 0,
+          "slotKey": "group-01-22902-22701-1"
+        },
+        {
+          "allowedProductCodes": [
+            "22173",
+            "22172",
+            "22101",
+            "22100",
+            "22111",
+            "22110"
+          ],
+          "defaultProductCode": "22173",
+          "groupId": "17",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 1,
+          "slotKey": "group-02-22173-22701-17"
+        },
+        {
+          "allowedProductCodes": [
+            "22173",
+            "22172",
+            "22101",
+            "22100",
+            "22111",
+            "22110"
+          ],
+          "defaultProductCode": "22173",
+          "groupId": "17",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 2,
+          "slotKey": "group-03-22173-22701-17"
+        },
+        {
+          "allowedProductCodes": [
+            "22173",
+            "22172",
+            "22101",
+            "22100",
+            "22111",
+            "22110"
+          ],
+          "defaultProductCode": "22173",
+          "groupId": "17",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 3,
+          "slotKey": "group-04-22173-22701-17"
+        }
+      ]
+    },
+    "23218": {
+      "comboCode": "23218",
+      "name": "Meal for 2",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "22362"
+          ],
+          "defaultProductCode": "22362",
+          "groupId": "233",
+          "maximumQuantity": 2,
+          "minimumQuantity": 2,
+          "position": 0,
+          "slotKey": "group-01-22362-23218-233"
+        },
+        {
+          "allowedProductCodes": [
+            "22200"
+          ],
+          "defaultProductCode": "22200",
+          "groupId": "234",
+          "maximumQuantity": 2,
+          "minimumQuantity": 2,
+          "position": 1,
+          "slotKey": "group-03-22200-23218-234"
+        },
+        {
+          "allowedProductCodes": [
+            "22110"
+          ],
+          "defaultProductCode": "22110",
+          "groupId": "235",
+          "maximumQuantity": 2,
+          "minimumQuantity": 2,
+          "position": 2,
+          "slotKey": "group-05-22110-23218-235"
+        },
+        {
+          "allowedProductCodes": [
+            "22500"
+          ],
+          "defaultProductCode": "22500",
+          "groupId": "236",
+          "maximumQuantity": 2,
+          "minimumQuantity": 2,
+          "position": 3,
+          "slotKey": "group-07-22500-23218-236"
+        }
+      ]
+    },
+    "23219": {
+      "comboCode": "23219",
+      "name": "Veggie Meal for 2",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "22320"
+          ],
+          "defaultProductCode": "22320",
+          "groupId": "238",
+          "maximumQuantity": 2,
+          "minimumQuantity": 2,
+          "position": 0,
+          "slotKey": "group-01-22320-23219-238"
+        },
+        {
+          "allowedProductCodes": [
+            "22200"
+          ],
+          "defaultProductCode": "22200",
+          "groupId": "234",
+          "maximumQuantity": 2,
+          "minimumQuantity": 2,
+          "position": 1,
+          "slotKey": "group-03-22200-23219-234"
+        },
+        {
+          "allowedProductCodes": [
+            "22259"
+          ],
+          "defaultProductCode": "22259",
+          "groupId": "240",
+          "maximumQuantity": 2,
+          "minimumQuantity": 2,
+          "position": 2,
+          "slotKey": "group-05-22259-23219-240"
+        },
+        {
+          "allowedProductCodes": [
+            "22500"
+          ],
+          "defaultProductCode": "22500",
+          "groupId": "236",
+          "maximumQuantity": 2,
+          "minimumQuantity": 2,
+          "position": 3,
+          "slotKey": "group-07-22500-23219-236"
+        }
+      ]
+    },
+    "23220": {
+      "comboCode": "23220",
+      "name": "Meal for 4",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "22362"
+          ],
+          "defaultProductCode": "22362",
+          "groupId": "233",
+          "maximumQuantity": 2,
+          "minimumQuantity": 2,
+          "position": 0,
+          "slotKey": "group-01-22362-23220-233"
+        },
+        {
+          "allowedProductCodes": [
+            "22321"
+          ],
+          "defaultProductCode": "22321",
+          "groupId": "242",
+          "maximumQuantity": 2,
+          "minimumQuantity": 2,
+          "position": 1,
+          "slotKey": "group-03-22321-23220-242"
+        },
+        {
+          "allowedProductCodes": [
+            "22110"
+          ],
+          "defaultProductCode": "22110",
+          "groupId": "244",
+          "maximumQuantity": 4,
+          "minimumQuantity": 4,
+          "position": 2,
+          "slotKey": "group-05-22110-23220-244"
+        },
+        {
+          "allowedProductCodes": [
+            "22500"
+          ],
+          "defaultProductCode": "22500",
+          "groupId": "236",
+          "maximumQuantity": 2,
+          "minimumQuantity": 2,
+          "position": 3,
+          "slotKey": "group-09-22500-23220-236"
+        }
+      ]
+    },
+    "23272": {
+      "comboCode": "23272",
+      "name": "Cheesy Gordita Crunch Combo",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "1491Main",
+            "1634Main",
+            "3717Main",
+            "3718Main",
+            "3719Main",
+            "1002Main",
+            "1007Main",
+            "1107Main",
+            "1072Main",
+            "1012Main",
+            "1147Main",
+            "1027Main",
+            "1110Main",
+            "1062Main",
+            "1153Main",
+            "1099Main",
+            "1219Main",
+            "1077Main",
+            "1440Main",
+            "1527Main",
+            "1280Main",
+            "1534Main",
+            "1281Main",
+            "3077Main",
+            "2077Main",
+            "3704Main",
+            "3707Main",
+            "3782Main",
+            "1663Main",
+            "3786Main",
+            "3789Main",
+            "3792Main",
+            "2426Main",
+            "2452Main",
+            "3822Main",
+            "3821Main",
+            "3820Main"
+          ],
+          "defaultProductCode": "22902",
+          "groupId": "1",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 0,
+          "slotKey": "group-01-22902-23272-1"
+        },
+        {
+          "allowedProductCodes": [
+            "22813",
+            "24067"
+          ],
+          "defaultProductCode": "22813",
+          "groupId": "16",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 1,
+          "slotKey": "group-02-22813-23272-16"
+        },
+        {
+          "allowedProductCodes": [
+            "22100",
+            "22101",
+            "22110",
+            "22111",
+            "22172",
+            "22173"
+          ],
+          "defaultProductCode": "22100",
+          "groupId": "14",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 2,
+          "slotKey": "group-03-22100-23272-14"
+        },
+        {
+          "allowedProductCodes": [
+            "22100",
+            "22101",
+            "22110",
+            "22111",
+            "22172",
+            "22173"
+          ],
+          "defaultProductCode": "22100",
+          "groupId": "14",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 3,
+          "slotKey": "group-04-22100-23272-14"
+        }
+      ]
+    },
+    "23470": {
+      "comboCode": "23470",
+      "name": "Cantina Chicken Soft Taco",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "29100"
+          ],
+          "defaultProductCode": "29100",
+          "groupId": "392",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 0,
+          "slotKey": "group-01-29100-23470-392"
+        },
+        {
+          "allowedProductCodes": [
+            "23476"
+          ],
+          "defaultProductCode": "23476",
+          "groupId": "451",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 1,
+          "slotKey": "group-02-23476-23470-451"
+        }
+      ]
+    },
+    "23471": {
+      "comboCode": "23471",
+      "name": "Cantina Chicken Crispy Taco",
+      "selectionMode": "fixed",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "29101"
+          ],
+          "defaultProductCode": "29101",
+          "groupId": "540",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 0,
+          "slotKey": "Cantina Chicken Crispy Taco"
+        },
+        {
+          "allowedProductCodes": [
+            "23476"
+          ],
+          "defaultProductCode": "23476",
+          "groupId": "451",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 1,
+          "slotKey": "Avocado Verde Salsa Sauce Packet"
+        }
+      ]
+    },
+    "23472": {
+      "comboCode": "23472",
+      "name": "Cantina Chicken Burrito",
+      "selectionMode": "fixed",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "29102"
+          ],
+          "defaultProductCode": "29102",
+          "groupId": "393",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 0,
+          "slotKey": "Cantina Chicken Burrito"
+        },
+        {
+          "allowedProductCodes": [
+            "23476"
+          ],
+          "defaultProductCode": "23476",
+          "groupId": "451",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 1,
+          "slotKey": "Avocado Verde Salsa Sauce Packet"
+        }
+      ]
+    },
+    "23473": {
+      "comboCode": "23473",
+      "name": "Cantina Chicken Bowl",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "29104"
+          ],
+          "defaultProductCode": "29104",
+          "groupId": "452",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 0,
+          "slotKey": "group-01-29104-23473-452"
+        },
+        {
+          "allowedProductCodes": [
+            "23476"
+          ],
+          "defaultProductCode": "23476",
+          "groupId": "451",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 1,
+          "slotKey": "group-02-23476-23473-451"
+        }
+      ]
+    },
+    "23478": {
+      "comboCode": "23478",
+      "name": "Cantina Chicken Crispy Taco Combo",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "1634Main",
+            "3660Main",
+            "3669Main",
+            "3717Main",
+            "3718Main",
+            "3719Main",
+            "1002Main",
+            "1007Main",
+            "1107Main",
+            "1072Main",
+            "1012Main",
+            "1147Main",
+            "1027Main",
+            "1110Main",
+            "1062Main",
+            "1153Main",
+            "1099Main",
+            "1219Main",
+            "1077Main",
+            "1440Main",
+            "1527Main",
+            "1280Main",
+            "1534Main",
+            "1281Main",
+            "3077Main",
+            "3704Main",
+            "3707Main",
+            "3782Main",
+            "3786Main",
+            "3789Main",
+            "3792Main",
+            "2426Main"
+          ],
+          "defaultProductCode": "22902",
+          "groupId": "1",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 0,
+          "slotKey": "group-01-22902-23478-1"
+        },
+        {
+          "allowedProductCodes": [
+            "29101",
+            "29100"
+          ],
+          "defaultProductCode": "29101",
+          "groupId": "391",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 1,
+          "slotKey": "group-02-29101-23478-391"
+        },
+        {
+          "allowedProductCodes": [
+            "29101",
+            "29100"
+          ],
+          "defaultProductCode": "29101",
+          "groupId": "391",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 2,
+          "slotKey": "group-03-29101-23478-391"
+        },
+        {
+          "allowedProductCodes": [
+            "23476"
+          ],
+          "defaultProductCode": "23476",
+          "groupId": "451",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 3,
+          "slotKey": "group-04-23476-23478-451"
+        },
+        {
+          "allowedProductCodes": [
+            "23476"
+          ],
+          "defaultProductCode": "23476",
+          "groupId": "451",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 4,
+          "slotKey": "group-05-23476-23478-451"
+        },
+        {
+          "allowedProductCodes": [
+            "22500",
+            "22525",
+            "23318"
+          ],
+          "defaultProductCode": "22500",
+          "groupId": "881",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 5,
+          "slotKey": "group-06-22500-23478-881"
+        }
+      ]
+    },
+    "23479": {
+      "comboCode": "23479",
+      "name": "Cantina Chicken Burrito Combo",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "1491Main",
+            "1634Main",
+            "3717Main",
+            "3718Main",
+            "3719Main",
+            "1002Main",
+            "1007Main",
+            "1107Main",
+            "1072Main",
+            "1012Main",
+            "1147Main",
+            "1027Main",
+            "1110Main",
+            "1062Main",
+            "1153Main",
+            "1099Main",
+            "1219Main",
+            "1077Main",
+            "1440Main",
+            "1527Main",
+            "1280Main",
+            "1534Main",
+            "1281Main",
+            "3077Main",
+            "2077Main",
+            "3704Main",
+            "3707Main",
+            "3782Main",
+            "3786Main",
+            "3789Main",
+            "3792Main",
+            "2426Main",
+            "2452Main",
+            "3822Main",
+            "3821Main",
+            "3820Main"
+          ],
+          "defaultProductCode": "22902",
+          "groupId": "1",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 0,
+          "slotKey": "group-01-22902-23479-1"
+        },
+        {
+          "allowedProductCodes": [
+            "29102"
+          ],
+          "defaultProductCode": "29102",
+          "groupId": "393",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 1,
+          "slotKey": "group-02-29102-23479-393"
+        },
+        {
+          "allowedProductCodes": [
+            "23476"
+          ],
+          "defaultProductCode": "23476",
+          "groupId": "451",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 2,
+          "slotKey": "group-03-23476-23479-451"
+        },
+        {
+          "allowedProductCodes": [
+            "22100",
+            "22101",
+            "22110",
+            "22111",
+            "22172",
+            "22173"
+          ],
+          "defaultProductCode": "22100",
+          "groupId": "14",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 3,
+          "slotKey": "group-04-22100-23479-14"
+        },
+        {
+          "allowedProductCodes": [
+            "22500",
+            "22525",
+            "23318"
+          ],
+          "defaultProductCode": "22500",
+          "groupId": "881",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 4,
+          "slotKey": "group-05-22500-23479-881"
+        }
+      ]
+    },
+    "23551": {
+      "comboCode": "23551",
+      "name": "Build Your Own Luxe Cravings Box",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "22850",
+            "22813",
+            "22362",
+            "22320",
+            "23153",
+            "26051",
+            "22167"
+          ],
+          "defaultProductCode": "22850",
+          "groupId": "890",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 0,
+          "slotKey": "Choose your Main"
+        },
+        {
+          "allowedProductCodes": [
+            "22100",
+            "22259",
+            "22110",
+            "22172",
+            "22283",
+            "22200"
+          ],
+          "defaultProductCode": "22200",
+          "groupId": "889",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 1,
+          "slotKey": "Choose your Classic"
+        },
+        {
+          "allowedProductCodes": [
+            "22500",
+            "22525",
+            "22530"
+          ],
+          "defaultProductCode": "22500",
+          "groupId": "585",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 2,
+          "slotKey": "Choose Your Side"
+        },
+        {
+          "allowedProductCodes": [
+            "1491Main",
+            "1634Main",
+            "1099Main",
+            "1027Main",
+            "1002Main",
+            "1007Main",
+            "1153Main",
+            "1012Main",
+            "1219Main",
+            "1077Main",
+            "1440Main",
+            "1110Main",
+            "1107Main",
+            "1062Main",
+            "1072Main",
+            "1147Main",
+            "1534Main",
+            "1527Main",
+            "1280Main",
+            "1281Main",
+            "3077Main",
+            "2077Main",
+            "3704Main",
+            "3707Main",
+            "3717Main",
+            "3718Main",
+            "3719Main",
+            "3782Main",
+            "3786Main",
+            "3789Main",
+            "3792Main",
+            "2426Main",
+            "2452Main",
+            "3822Main",
+            "3821Main",
+            "3820Main"
+          ],
+          "defaultProductCode": "22901",
+          "groupId": "209",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 3,
+          "slotKey": "Choose Your Drink"
+        }
+      ]
+    },
+    "23760": {
+      "comboCode": "23760",
+      "name": "2 Chicken Chalupas Supreme Combo",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "1491Main",
+            "1634Main",
+            "3660Main",
+            "3669Main",
+            "3717Main",
+            "3718Main",
+            "3719Main",
+            "1002Main",
+            "1007Main",
+            "1107Main",
+            "1072Main",
+            "1012Main",
+            "1147Main",
+            "1027Main",
+            "1110Main",
+            "1062Main",
+            "1153Main",
+            "1099Main",
+            "1219Main",
+            "1077Main",
+            "1440Main",
+            "1527Main",
+            "1280Main",
+            "1534Main",
+            "1281Main",
+            "3077Main",
+            "2077Main",
+            "3704Main",
+            "3707Main",
+            "3782Main",
+            "3786Main",
+            "3789Main",
+            "3792Main",
+            "2426Main",
+            "2452Main",
+            "3822Main",
+            "3821Main",
+            "3820Main"
+          ],
+          "defaultProductCode": "22902",
+          "groupId": "1",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 0,
+          "slotKey": "group-01-22902-23760-1"
+        },
+        {
+          "allowedProductCodes": [
+            "22852",
+            "22851",
+            "22850",
+            "23153"
+          ],
+          "defaultProductCode": "22852",
+          "groupId": "139",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 1,
+          "slotKey": "group-02-22852-23760-139"
+        },
+        {
+          "allowedProductCodes": [
+            "22852",
+            "22851",
+            "22850",
+            "23153"
+          ],
+          "defaultProductCode": "22852",
+          "groupId": "139",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 2,
+          "slotKey": "group-03-22852-23760-139"
+        },
+        {
+          "allowedProductCodes": [
+            "22100",
+            "22101",
+            "22110",
+            "22111",
+            "22172",
+            "22173"
+          ],
+          "defaultProductCode": "22100",
+          "groupId": "14",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 3,
+          "slotKey": "group-04-22100-23760-14"
+        }
+      ]
+    },
+    "25509": {
+      "comboCode": "25509",
+      "name": "Chips and Nacho Supreme Dip",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "25507"
+          ],
+          "defaultProductCode": "25507",
+          "groupId": "767",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 0,
+          "slotKey": "group-01-25507-25509-767"
+        },
+        {
+          "allowedProductCodes": [
+            "25508"
+          ],
+          "defaultProductCode": "25508",
+          "groupId": "768",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 1,
+          "slotKey": "group-02-25508-25509-768"
+        }
+      ]
+    },
+    "26054": {
+      "comboCode": "26054",
+      "name": "Variety Taco Party Pack",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "22100",
+            "22110"
+          ],
+          "defaultProductCode": "22100",
+          "groupId": "32",
+          "maximumQuantity": 6,
+          "minimumQuantity": 6,
+          "position": 0,
+          "slotKey": "group-01-22100-26054-32"
+        },
+        {
+          "allowedProductCodes": [
+            "22172"
+          ],
+          "defaultProductCode": "22172",
+          "groupId": "136",
+          "maximumQuantity": 6,
+          "minimumQuantity": 6,
+          "position": 1,
+          "slotKey": "group-07-22172-26054-136"
+        }
+      ]
+    },
+    "26055": {
+      "comboCode": "26055",
+      "name": "Supreme Variety Taco Party Pack",
+      "selectionMode": "fixed",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "22101"
+          ],
+          "defaultProductCode": "22101",
+          "groupId": "29",
+          "maximumQuantity": 6,
+          "minimumQuantity": 6,
+          "position": 0,
+          "slotKey": "Crunchy Taco Supreme®"
+        },
+        {
+          "allowedProductCodes": [
+            "22173"
+          ],
+          "defaultProductCode": "22173",
+          "groupId": "137",
+          "maximumQuantity": 6,
+          "minimumQuantity": 6,
+          "position": 1,
+          "slotKey": "Nacho Cheese Doritos® Locos Tacos Supreme®"
+        }
+      ]
+    },
+    "27272": {
+      "comboCode": "27272",
+      "name": "Classic Luxe Box™",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "1491Main",
+            "1634Main",
+            "3717Main",
+            "3718Main",
+            "3719Main",
+            "1002Main",
+            "1007Main",
+            "1107Main",
+            "1072Main",
+            "1012Main",
+            "1147Main",
+            "1027Main",
+            "1110Main",
+            "1062Main",
+            "1153Main",
+            "1099Main",
+            "1219Main",
+            "1077Main",
+            "1440Main",
+            "1527Main",
+            "1280Main",
+            "1534Main",
+            "1281Main",
+            "3077Main",
+            "2077Main",
+            "3704Main",
+            "3707Main",
+            "3782Main",
+            "3786Main",
+            "3789Main",
+            "3792Main",
+            "2426Main",
+            "2452Main",
+            "3822Main",
+            "3821Main",
+            "3820Main"
+          ],
+          "defaultProductCode": "22901",
+          "groupId": "23",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 0,
+          "slotKey": "group-01-22901-27272-23"
+        },
+        {
+          "allowedProductCodes": [
+            "22167"
+          ],
+          "defaultProductCode": "22167",
+          "groupId": "28",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 1,
+          "slotKey": "group-02-22167-27272-28"
+        },
+        {
+          "allowedProductCodes": [
+            "22100",
+            "22101",
+            "22110",
+            "22111",
+            "22172",
+            "22173"
+          ],
+          "defaultProductCode": "22100",
+          "groupId": "14",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 2,
+          "slotKey": "group-03-22100-27272-14"
+        },
+        {
+          "allowedProductCodes": [
+            "22525",
+            "22500",
+            "23318"
+          ],
+          "defaultProductCode": "22525",
+          "groupId": "894",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 3,
+          "slotKey": "group-04-22525-27272-894"
+        }
+      ]
+    },
+    "27276": {
+      "comboCode": "27276",
+      "name": "Supreme Luxe Box™",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "1634Main",
+            "3660Main",
+            "3669Main",
+            "3717Main",
+            "3718Main",
+            "3719Main",
+            "1002Main",
+            "1007Main",
+            "1107Main",
+            "1072Main",
+            "1012Main",
+            "1147Main",
+            "1027Main",
+            "1110Main",
+            "1062Main",
+            "1153Main",
+            "1099Main",
+            "1219Main",
+            "1077Main",
+            "1440Main",
+            "1527Main",
+            "1280Main",
+            "1534Main",
+            "1281Main",
+            "3077Main",
+            "3704Main",
+            "3707Main",
+            "3782Main",
+            "2416Main",
+            "3786Main",
+            "3789Main",
+            "3792Main",
+            "2418Main"
+          ],
+          "defaultProductCode": "22901",
+          "groupId": "23",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 0,
+          "slotKey": "group-01-22901-27276-23"
+        },
+        {
+          "allowedProductCodes": [
+            "22852",
+            "22851",
+            "22850",
+            "23153"
+          ],
+          "defaultProductCode": "22852",
+          "groupId": "139",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 1,
+          "slotKey": "group-02-22852-27276-139"
+        },
+        {
+          "allowedProductCodes": [
+            "22167"
+          ],
+          "defaultProductCode": "22167",
+          "groupId": "28",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 2,
+          "slotKey": "group-03-22167-27276-28"
+        },
+        {
+          "allowedProductCodes": [
+            "22100",
+            "22101",
+            "22110",
+            "22111",
+            "22172",
+            "22173"
+          ],
+          "defaultProductCode": "22100",
+          "groupId": "14",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 3,
+          "slotKey": "group-04-22100-27276-14"
+        },
+        {
+          "allowedProductCodes": [
+            "22525",
+            "22500",
+            "23318"
+          ],
+          "defaultProductCode": "22525",
+          "groupId": "894",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 4,
+          "slotKey": "group-05-22525-27276-894"
+        }
+      ]
+    },
+    "28095": {
+      "comboCode": "28095",
+      "name": "Nacho Fries",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "28068"
+          ],
+          "defaultProductCode": "28068",
+          "groupId": "55",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 0,
+          "slotKey": "group-01-28068-28095-55"
+        },
+        {
+          "allowedProductCodes": [
+            "2784",
+            "2797",
+            "5201",
+            "2896",
+            "5207",
+            "2899",
+            "5227",
+            "3754"
+          ],
+          "defaultProductCode": "2784",
+          "groupId": "850",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 1,
+          "slotKey": "group-02-2784-28095-850"
+        }
+      ]
+    },
+    "28183": {
+      "comboCode": "28183",
+      "name": "Large Nacho Fries",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "28184"
+          ],
+          "defaultProductCode": "28184",
+          "groupId": "165",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 0,
+          "slotKey": "group-01-28184-28183-165"
+        },
+        {
+          "allowedProductCodes": [
+            "2784",
+            "2797",
+            "5201",
+            "2896",
+            "5207"
+          ],
+          "defaultProductCode": "2784",
+          "groupId": "850",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 1,
+          "slotKey": "group-02-2784-28183-850"
+        }
+      ]
+    },
+    "29158": {
+      "comboCode": "29158",
+      "name": "Cantina Chicken Rolled Quesadilla",
+      "selectionMode": "fixed",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "29157"
+          ],
+          "defaultProductCode": "29157",
+          "groupId": "685",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 0,
+          "slotKey": "Cantina Chicken Rolled Quesadilla"
+        },
+        {
+          "allowedProductCodes": [
+            "2743"
+          ],
+          "defaultProductCode": "2743",
+          "groupId": "390",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 1,
+          "slotKey": "Reduced Fat Sour Cream"
+        },
+        {
+          "allowedProductCodes": [
+            "23476"
+          ],
+          "defaultProductCode": "23476",
+          "groupId": "451",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 2,
+          "slotKey": "Avocado Verde Salsa Sauce Packet"
+        }
+      ]
+    },
+    "29159": {
+      "comboCode": "29159",
+      "name": "Cantina Chicken Rolled Quesadilla Combo",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "1491Main",
+            "1634Main",
+            "3660Main",
+            "3669Main",
+            "3717Main",
+            "3718Main",
+            "3719Main",
+            "1002Main",
+            "1007Main",
+            "1107Main",
+            "1072Main",
+            "1012Main",
+            "1147Main",
+            "1027Main",
+            "1110Main",
+            "1062Main",
+            "1153Main",
+            "1099Main",
+            "1219Main",
+            "1077Main",
+            "1440Main",
+            "1527Main",
+            "1280Main",
+            "1534Main",
+            "1281Main",
+            "3077Main",
+            "2077Main",
+            "3704Main",
+            "3707Main",
+            "3782Main",
+            "3786Main",
+            "3789Main",
+            "3792Main",
+            "2426Main",
+            "2452Main"
+          ],
+          "defaultProductCode": "22902",
+          "groupId": "1",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 0,
+          "slotKey": "group-01-22902-29159-1"
+        },
+        {
+          "allowedProductCodes": [
+            "29157"
+          ],
+          "defaultProductCode": "29157",
+          "groupId": "685",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 1,
+          "slotKey": "group-02-29157-29159-685"
+        },
+        {
+          "allowedProductCodes": [
+            "22100",
+            "22101",
+            "22110",
+            "22111",
+            "22172",
+            "22173"
+          ],
+          "defaultProductCode": "22100",
+          "groupId": "14",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 2,
+          "slotKey": "group-03-22100-29159-14"
+        },
+        {
+          "allowedProductCodes": [
+            "23476"
+          ],
+          "defaultProductCode": "23476",
+          "groupId": "451",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 3,
+          "slotKey": "group-04-23476-29159-451"
+        },
+        {
+          "allowedProductCodes": [
+            "2743",
+            "2784",
+            "2797",
+            "5201",
+            "2896",
+            "5207",
+            "2773"
+          ],
+          "defaultProductCode": "2743",
+          "groupId": "390",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 4,
+          "slotKey": "group-05-2743-29159-390"
+        }
+      ]
+    },
+    "29160": {
+      "comboCode": "29160",
+      "name": "Tajín® Taco",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "23577"
+          ],
+          "defaultProductCode": "23577",
+          "groupId": "722",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 0,
+          "slotKey": "group-01-23577-29160-722"
+        },
+        {
+          "allowedProductCodes": [
+            "23578"
+          ],
+          "defaultProductCode": "23578",
+          "groupId": "723",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 1,
+          "slotKey": "group-02-23578-29160-723"
+        }
+      ]
+    },
+    "29187": {
+      "comboCode": "29187",
+      "name": "Tajín® Cheesy Gordita Crunch",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "22829"
+          ],
+          "defaultProductCode": "22829",
+          "groupId": "958",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 0,
+          "slotKey": "group-01-22829-29187-958"
+        },
+        {
+          "allowedProductCodes": [
+            "23578"
+          ],
+          "defaultProductCode": "23578",
+          "groupId": "723",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 1,
+          "slotKey": "group-02-23578-29187-723"
+        }
+      ]
+    },
+    "29189": {
+      "comboCode": "29189",
+      "name": "Discovery Luxe Box™",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "1491Main",
+            "1634Main",
+            "3717Main",
+            "3718Main",
+            "3719Main",
+            "1002Main",
+            "1007Main",
+            "1107Main",
+            "1072Main",
+            "1012Main",
+            "1147Main",
+            "1027Main",
+            "1110Main",
+            "1062Main",
+            "1153Main",
+            "1099Main",
+            "1219Main",
+            "1077Main",
+            "1440Main",
+            "1527Main",
+            "1280Main",
+            "1534Main",
+            "1281Main",
+            "3077Main",
+            "2077Main",
+            "3704Main",
+            "3707Main",
+            "3782Main",
+            "1663Main",
+            "3786Main",
+            "3789Main",
+            "3792Main",
+            "2426Main",
+            "2452Main",
+            "3822Main",
+            "3821Main",
+            "3820Main"
+          ],
+          "defaultProductCode": "22901",
+          "groupId": "23",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 0,
+          "slotKey": "group-01-22901-29189-23"
+        },
+        {
+          "allowedProductCodes": [
+            "24200"
+          ],
+          "defaultProductCode": "24200",
+          "groupId": "40",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 1,
+          "slotKey": "group-02-24200-29189-40"
+        },
+        {
+          "allowedProductCodes": [
+            "22283"
+          ],
+          "defaultProductCode": "22283",
+          "groupId": "737",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 2,
+          "slotKey": "group-03-22283-29189-737"
+        },
+        {
+          "allowedProductCodes": [
+            "22100",
+            "22101",
+            "22110",
+            "22111",
+            "22172",
+            "22173"
+          ],
+          "defaultProductCode": "22100",
+          "groupId": "14",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 3,
+          "slotKey": "group-04-22100-29189-14"
+        },
+        {
+          "allowedProductCodes": [
+            "22500",
+            "23318"
+          ],
+          "defaultProductCode": "22500",
+          "groupId": "965",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 4,
+          "slotKey": "group-05-22500-29189-965"
+        }
+      ]
+    },
+    "30190": {
+      "comboCode": "30190",
+      "name": "Grande Toasted Breakfast Burrito Combo",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "1491Main",
+            "1634Main",
+            "3717Main",
+            "3718Main",
+            "3719Main",
+            "1002Main",
+            "1007Main",
+            "1107Main",
+            "1072Main",
+            "1012Main",
+            "1147Main",
+            "1027Main",
+            "1110Main",
+            "1062Main",
+            "1153Main",
+            "1099Main",
+            "1219Main",
+            "1077Main",
+            "1440Main",
+            "1527Main",
+            "1280Main",
+            "1534Main",
+            "1281Main",
+            "3077Main",
+            "2077Main",
+            "3704Main",
+            "3707Main",
+            "3782Main",
+            "3786Main",
+            "3789Main",
+            "3792Main",
+            "2426Main",
+            "2452Main",
+            "3822Main",
+            "3821Main",
+            "3820Main"
+          ],
+          "defaultProductCode": "22901",
+          "groupId": "23",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 0,
+          "slotKey": "group-01-22901-30190-23"
+        },
+        {
+          "allowedProductCodes": [
+            "30187",
+            "30185",
+            "30186"
+          ],
+          "defaultProductCode": "30186",
+          "groupId": "142",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 1,
+          "slotKey": "group-02-30186-30190-142"
+        },
+        {
+          "allowedProductCodes": [
+            "30046",
+            "30017"
+          ],
+          "defaultProductCode": "30017",
+          "groupId": "45",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 2,
+          "slotKey": "group-03-30017-30190-45"
+        }
+      ]
+    },
+    "32031": {
+      "comboCode": "32031",
+      "name": "Breakfast Crunchwrap Combo",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "1634Main",
+            "3660Main",
+            "3669Main",
+            "3717Main",
+            "3718Main",
+            "3719Main",
+            "1002Main",
+            "1007Main",
+            "1107Main",
+            "1072Main",
+            "1012Main",
+            "1147Main",
+            "1027Main",
+            "1110Main",
+            "1062Main",
+            "1153Main",
+            "1099Main",
+            "1219Main",
+            "1077Main",
+            "1440Main",
+            "1527Main",
+            "1280Main",
+            "1534Main",
+            "1281Main",
+            "3077Main",
+            "3704Main",
+            "3707Main",
+            "3782Main",
+            "3786Main",
+            "3789Main",
+            "3792Main",
+            "2426Main"
+          ],
+          "defaultProductCode": "22901",
+          "groupId": "23",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 0,
+          "slotKey": "group-01-22901-32031-23"
+        },
+        {
+          "allowedProductCodes": [
+            "30028",
+            "30072",
+            "30029",
+            "30093"
+          ],
+          "defaultProductCode": "30029",
+          "groupId": "36",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 1,
+          "slotKey": "group-02-30029-32031-36"
+        },
+        {
+          "allowedProductCodes": [
+            "30017",
+            "30046"
+          ],
+          "defaultProductCode": "30046",
+          "groupId": "37",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 2,
+          "slotKey": "group-03-30046-32031-37"
+        }
+      ]
+    },
+    "32079": {
+      "comboCode": "32079",
+      "name": "Breakfast Quesadilla Combo",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "1491Main",
+            "1634Main",
+            "3717Main",
+            "3718Main",
+            "3719Main",
+            "1002Main",
+            "1007Main",
+            "1107Main",
+            "1072Main",
+            "1012Main",
+            "1147Main",
+            "1027Main",
+            "1110Main",
+            "1062Main",
+            "1153Main",
+            "1099Main",
+            "1219Main",
+            "1077Main",
+            "1440Main",
+            "1527Main",
+            "1280Main",
+            "1534Main",
+            "1281Main",
+            "3077Main",
+            "2077Main",
+            "3704Main",
+            "3707Main",
+            "3782Main",
+            "3786Main",
+            "3789Main",
+            "3792Main",
+            "2426Main",
+            "2452Main",
+            "3822Main",
+            "3821Main",
+            "3820Main"
+          ],
+          "defaultProductCode": "22901",
+          "groupId": "23",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 0,
+          "slotKey": "group-01-22901-32079-23"
+        },
+        {
+          "allowedProductCodes": [
+            "30151",
+            "30152",
+            "30153"
+          ],
+          "defaultProductCode": "30152",
+          "groupId": "301",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 1,
+          "slotKey": "group-02-30152-32079-301"
+        },
+        {
+          "allowedProductCodes": [
+            "30046",
+            "30017"
+          ],
+          "defaultProductCode": "30017",
+          "groupId": "315",
+          "maximumQuantity": 1,
+          "minimumQuantity": 0,
+          "position": 2,
+          "slotKey": "group-03-30017-32079-315"
+        }
+      ]
+    },
+    "60528": {
+      "comboCode": "60528",
+      "name": "Taco & Burrito Cravings Pack",
+      "selectionMode": "selectable",
+      "slots": [
+        {
+          "allowedProductCodes": [
+            "22101",
+            "22110",
+            "22111",
+            "22172",
+            "22173",
+            "22100"
+          ],
+          "defaultProductCode": "22100",
+          "groupId": "73",
+          "maximumQuantity": 4,
+          "minimumQuantity": 4,
+          "position": 0,
+          "slotKey": "group-01-22100-60528-73"
+        },
+        {
+          "allowedProductCodes": [
+            "22167"
+          ],
+          "defaultProductCode": "22167",
+          "groupId": "74",
+          "maximumQuantity": 4,
+          "minimumQuantity": 4,
+          "position": 1,
+          "slotKey": "group-05-22167-60528-74"
+        }
+      ]
+    }
+  }
 }
