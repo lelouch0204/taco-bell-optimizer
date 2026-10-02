@@ -2,3 +2,6 @@ taco-bell-menu-capture-*.json
 taco-bell-menu-catalog-*.json
 taco-bell-menu-diagnostics-*.json
 taco-bell-combo-rules-candidate-*.json
+taco-bell-cart-discovery-*.json
+taco-bell-cart-inspection-*.json
+node_modules/

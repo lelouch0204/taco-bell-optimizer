@@ -1,14 +1,64 @@
 <!doctype html>
 <html lang="en">
-  <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="sidepanel.css"><title>Menu Collector</title></head>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="stylesheet" href="sidepanel.css" />
+    <title>Menu Collector</title>
+  </head>
   <body>
     <main>
       <h1>Menu Collector</h1>
       <p id="status">Reading captured menu responses…</p>
-      <dl><dt>Menu catalog</dt><dd id="count">0</dd><dt>Stored data</dt><dd id="bytes">0 B</dd></dl>
-      <details><summary id="crawl-summary">Configuration capture status</summary><ul id="crawl-items"></ul></details>
-      <p class="hint">Known combo-slot rules are bundled with the extension. Capture unknown combos only when a live catalog contains a combo that has no baseline rule.</p>
-      <div class="actions"><button id="refresh">Refresh</button><button id="capture-unknown-combos">Capture unknown combo rules</button><button id="capture-config">Capture all configurations</button><button id="retry-missing">Retry missing configurations</button><button id="export">Export catalog</button><button id="export-combo-rules">Export combo-rule candidate</button><button id="export-raw">Export diagnostics</button><button id="clear" class="danger">Clear</button></div>
+      <dl>
+        <dt>Menu catalog</dt>
+        <dd id="count">0</dd>
+        <dt>Stored data</dt>
+        <dd id="bytes">0 B</dd>
+      </dl>
+      <details open>
+        <summary id="cart-summary">No cart inspected</summary>
+        <ul id="cart-items"></ul>
+        <div class="actions">
+          <button id="inspect-cart">Inspect cart</button
+          ><button id="export-cart-inspection">Export cart inspection</button>
+        </div>
+      </details>
+      <details>
+        <summary id="crawl-summary">Configuration capture status</summary>
+        <ul id="crawl-items"></ul>
+      </details>
+      <details>
+        <summary id="cart-discovery-summary">Cart discovery is off</summary>
+        <p class="hint">
+          For logged-out, non-checkout testing only. Captures first-party Taco
+          Bell JSON and storage writes while enabled; sensitive fields and keys
+          are redacted.
+        </p>
+        <div class="actions">
+          <button id="start-cart-discovery">Start cart discovery</button
+          ><button id="stop-cart-discovery">Stop</button
+          ><button id="export-cart-discovery">Export cart discovery</button
+          ><button id="clear-cart-discovery" class="danger">
+            Clear cart discovery
+          </button>
+        </div>
+      </details>
+      <p class="hint">
+        Known combo-slot rules are bundled with the extension. Capture unknown
+        combos only when a live catalog contains a combo that has no baseline
+        rule.
+      </p>
+      <div class="actions">
+        <button id="refresh">Refresh</button
+        ><button id="capture-unknown-combos">Capture unknown combo rules</button
+        ><button id="capture-config">Capture all configurations</button
+        ><button id="retry-missing">Retry missing configurations</button
+        ><button id="export">Export catalog</button
+        ><button id="export-combo-rules">Export combo-rule candidate</button
+        ><button id="export-raw">Export diagnostics</button
+        ><button id="clear" class="danger">Clear</button>
+      </div>
     </main>
     <script src="sidepanel.js"></script>
   </body>

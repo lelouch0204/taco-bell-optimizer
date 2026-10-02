@@ -1,0 +1,34 @@
+{
+  "name": "taco-bell-optimizer",
+  "version": "1.0.0",
+  "description": "`extension/` is a Manifest V3 diagnostic extension. It records JSON responses from menu-related Taco Bell requests for the location selected in the browser, then lets you export the raw capture.",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lelouch0204/taco-bell-optimizer.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/lelouch0204/taco-bell-optimizer/issues"
+  },
+  "homepage": "https://github.com/lelouch0204/taco-bell-optimizer#readme",
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.11.0",
+    "eslint-config-prettier": "^10.1.8",
+    "globals": "^17.13.0",
+    "prettier": "^3.9.9"
+  }
+}

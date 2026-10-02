@@ -25,7 +25,14 @@
     },
     "slotRule": {
       "type": "object",
-      "required": ["slotKey", "position", "minimumQuantity", "maximumQuantity", "defaultProductCode", "allowedProductCodes"],
+      "required": [
+        "slotKey",
+        "position",
+        "minimumQuantity",
+        "maximumQuantity",
+        "defaultProductCode",
+        "allowedProductCodes"
+      ],
       "properties": {
         "slotKey": { "type": "string" },
         "groupId": { "type": ["string", "null"] },
@@ -33,7 +40,10 @@
         "minimumQuantity": { "type": ["number", "null"] },
         "maximumQuantity": { "type": ["number", "null"] },
         "defaultProductCode": { "type": ["string", "null"] },
-        "allowedProductCodes": { "type": "array", "items": { "type": "string" } }
+        "allowedProductCodes": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
       }
     }
   }

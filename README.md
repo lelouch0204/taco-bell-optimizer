@@ -61,3 +61,16 @@ Rule safety policy:
 - `fixed` permits only the catalog default product code for each slot.
 - `unresolved` products receive no compatibility rule and must not be optimized as a combo.
 - Raw diagnostics remain separate from normalized rules. Repeated raw responses may backfill a missing rule, but can never replace a validated session rule with a weaker payload.
+
+## Cart inspection
+
+**Inspect cart** is a one-shot, logged-out diagnostic. It reads Taco Bell's observed anonymous-cart IndexedDB store (`cart` / `cart`) only when pressed, keeps the raw result in extension session storage, and normalizes its product codes and quantities against the current store menu snapshot. Standalone modifiers are resolved against the parent product's configuration detail; combo selections are resolved against their parent combo slot rule. It does not modify the Taco Bell cart or visit checkout. The cart reader deliberately reports unknown product codes and unrecognized nested selections for review rather than guessing from item names.
+
+## Optimizer foundation
+
+`extension/optimizer/schema.js` defines the restaurant-neutral, JSON-serializable menu and cart-demand model. `extension/optimizer/taco-bell-adapter.js` maps the captured Taco Bell menu and inspected cart into that model, including constrained combo slots, modifiers, store identity, and cart-line provenance. It prepares input only; no optimization or cart mutation occurs yet. The design decisions are recorded in [`docs/optimizer-design.md`](docs/optimizer-design.md).
+
+The service worker also exposes read-only development messages for validating
+that model: `get-optimizer-input` and `get-optimizer-candidates`. The latter
+generates cart-relevant offers/configurations but does not choose or apply a
+recommendation.

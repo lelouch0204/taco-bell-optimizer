@@ -1,0 +1,246 @@
+import { validateOptimizerCart, validateOptimizerMenu } from "./schema.js";
+import { buildReverseIndex, eligiblePathsForItem } from "./reverse-index.js";
+
+const MAX_CONFIGURATIONS_PER_COMBO = 512;
+
+/**
+ * Produces only offers/configurations that can fulfill at least one current
+ * cart demand. It does not solve the cart: each `demandMatches` entry is a
+ * possible fulfillment, which the later solver must allocate exactly once.
+ */
+export function generateCartCandidates(menu, cart, index = buildReverseIndex(menu)) {
+  const errors = [...validateOptimizerMenu(menu), ...validateOptimizerCart(cart, menu)];
+  if (errors.length) throw new TypeError(`Cannot generate candidates: ${errors.join(" ")}`);
+
+  const blockers = generationBlockers(menu, cart, index);
+  if (blockers.length) return emptyResult(menu, cart, blockers);
+
+  const matchesByDemandId = new Map(cart.demands.map((demand) => [demand.id, eligiblePathsForDemand(index, demand)]));
+  const candidates = [
+    ...standaloneCandidates(menu, cart.demands, matchesByDemandId),
+    ...comboCandidates(menu, cart.demands, matchesByDemandId)
+  ].sort((left, right) => left.price.baseCents - right.price.baseCents || left.id.localeCompare(right.id));
+
+  const coveredDemandIds = new Set(candidates.flatMap((candidate) => candidate.demandMatches.map((match) => match.demandId)));
+  return {
+    schemaVersion: menu.schemaVersion,
+    restaurant: menu.restaurant,
+    status: "ready",
+    blockers: [],
+    candidates,
+    uncoveredDemandIds: cart.demands.filter((demand) => !coveredDemandIds.has(demand.id)).map((demand) => demand.id),
+    generationLimits: { maxConfigurationsPerCombo: MAX_CONFIGURATIONS_PER_COMBO }
+  };
+}
+
+function standaloneCandidates(menu, demands, matchesByDemandId) {
+  const candidates = new Map();
+  for (const demand of demands) {
+    for (const path of matchesByDemandId.get(demand.id) || []) {
+      if (path.kind !== "fixed-fulfillment") continue;
+      const offer = menu.offers[path.offerId];
+      const candidate = candidates.get(path.offerId) || {
+        id: `candidate:${path.offerId}`,
+        kind: "standalone-offer",
+        offerId: path.offerId,
+        offerName: offer.name,
+        price: basePrice(offer, []),
+        selections: [],
+        fulfillments: offer.fulfillment.fixedItems.map((item) => ({ ...item })),
+        demandMatches: []
+      };
+      addDemandMatch(candidate.demandMatches, demand, path.quantity);
+      candidate.price = basePrice(offer, candidate.demandMatches);
+      candidates.set(path.offerId, candidate);
+    }
+  }
+  return [...candidates.values()];
+}
+
+function comboCandidates(menu, demands, matchesByDemandId) {
+  const result = [];
+  for (const offer of Object.values(menu.offers)) {
+    if (offer.kind !== "combo" || offer.configurationStatus !== "verified") continue;
+    const pathsBySelection = relevantComboPaths(offer, demands, matchesByDemandId);
+    if (!pathsBySelection.size) continue;
+
+    const generated = generateConfigurations(offer, pathsBySelection);
+    for (const configuration of generated.configurations) {
+      const matches = configuration.selections.flatMap((selection) => selection.demandMatches);
+      if (!matches.length) continue;
+      result.push({
+        id: `candidate:${offer.id}:${configuration.key}`,
+        kind: "combo-configuration",
+        offerId: offer.id,
+        offerName: offer.name,
+        price: basePrice(offer, matches),
+        selections: configuration.selections.map(({ demandMatches, ...selection }) => selection),
+        fulfillments: configuration.selections
+          .filter((selection) => selection.quantity > 0)
+          .map((selection) => ({ itemId: selection.itemId, quantity: selection.quantity, slotId: selection.slotId })),
+        demandMatches: matches,
+        generationLimited: generated.limited
+      });
+    }
+  }
+  return result;
+}
+
+function relevantComboPaths(offer, demands, matchesByDemandId) {
+  const paths = new Map();
+  for (const demand of demands) {
+    for (const path of matchesByDemandId.get(demand.id) || []) {
+      if (path.kind !== "combo-slot-choice" || path.offerId !== offer.id) continue;
+      const key = `${path.slotId}\n${path.choiceSourceId}`;
+      const entry = paths.get(key) || { path, demands: [] };
+      entry.demands.push(demand);
+      paths.set(key, entry);
+    }
+  }
+  return paths;
+}
+
+function generateConfigurations(offer, pathsBySelection) {
+  const optionSets = [];
+  for (const slot of offer.fulfillment.slots) {
+    const options = optionsForSlot(slot, pathsBySelection);
+    if (!options.length) return { configurations: [], limited: false };
+    optionSets.push(options);
+  }
+
+  const configurations = [];
+  let limited = false;
+  const visit = (slotPosition, selections) => {
+    if (configurations.length >= MAX_CONFIGURATIONS_PER_COMBO) {
+      limited = true;
+      return;
+    }
+    if (slotPosition === optionSets.length) {
+      // A combo with only defaults has no relation to the cart and is omitted.
+      if (selections.some((selection) => selection.demandMatches.length)) {
+        configurations.push({
+          key: selections.map((selection) => `${selection.slotId}=${selection.choiceSourceId || "none"}`).join(";"),
+          selections
+        });
+      }
+      return;
+    }
+    for (const option of optionSets[slotPosition]) {
+      visit(slotPosition + 1, [...selections, option]);
+      if (limited) return;
+    }
+  };
+  visit(0, []);
+  return { configurations, limited };
+}
+
+function optionsForSlot(slot, pathsBySelection) {
+  const options = new Map();
+  const quantity = configuredSlotQuantity(slot);
+  if (quantity === 0) {
+    options.set("none", {
+      slotId: slot.id,
+      slotName: slot.name,
+      sourceGroupId: slot.sourceGroupId,
+      itemId: null,
+      choiceSourceId: null,
+      choiceName: null,
+      quantity: 0,
+      demandMatches: []
+    });
+  }
+
+  for (const choice of slot.choices || []) {
+    const pathEntry = pathsBySelection.get(`${slot.id}\n${choice.sourceId}`);
+    const isDefault = choice.itemId === slot.defaultItemId;
+    if (!isDefault && !pathEntry) continue;
+    const path = pathEntry?.path;
+    if (path && !path.eligibility.eligible) continue;
+    if (!path && !eligibleDefaultChoice(choice)) continue;
+
+    const option = {
+      slotId: slot.id,
+      slotName: slot.name,
+      sourceGroupId: slot.sourceGroupId,
+      itemId: choice.itemId,
+      choiceSourceId: choice.sourceId,
+      choiceName: choice.name,
+      quantity,
+      demandMatches: (pathEntry?.demands || []).map((demand) => demandMatch(demand, quantity))
+    };
+    options.set(choice.sourceId, option);
+  }
+  return [...options.values()];
+}
+
+function eligiblePathsForDemand(index, demand) {
+  let paths = eligiblePathsForItem(index, demand.itemId);
+  for (const modifier of demand.modifiers || []) {
+    const modifierKeys = new Set(modifierPathsUsableForObservedDemand(index, modifier.modifierId).map(pathKey));
+    paths = paths.filter((path) => modifierKeys.has(pathKey(path)));
+  }
+  return paths;
+}
+
+function modifierPathsUsableForObservedDemand(index, modifierId) {
+  return (index?.byModifier?.[modifierId] || []).filter((path) => {
+    // A modifier in the active cart is direct evidence that it is accepted for
+    // this parent item at this store. Bundled configuration data often omits
+    // modifier availability, so allow only that unknown state. Explicitly
+    // unavailable modifiers and every other unavailable path remain excluded.
+    return path.eligibility.reasons.every((reason) => reason === "modifier-availability-unknown");
+  });
+}
+
+function pathKey(path) {
+  return [path.kind, path.offerId, path.itemId, path.slotId || "", path.choiceSourceId || ""].join("\n");
+}
+
+function eligibleDefaultChoice(choice) {
+  return choice.available === true && choice.purchasable === true;
+}
+
+function configuredSlotQuantity(slot) {
+  return Number.isInteger(slot.minimumQuantity) && slot.minimumQuantity >= 0 ? slot.minimumQuantity : 1;
+}
+
+function addDemandMatch(matches, demand, offeredQuantity) {
+  const match = demandMatch(demand, offeredQuantity);
+  if (!matches.some((entry) => entry.demandId === match.demandId && entry.quantity === match.quantity)) matches.push(match);
+}
+
+function demandMatch(demand, offeredQuantity) {
+  return {
+    demandId: demand.id,
+    itemId: demand.itemId,
+    quantity: Math.min(demand.quantity, offeredQuantity),
+    modifierIds: (demand.modifiers || []).map((modifier) => modifier.modifierId)
+  };
+}
+
+function basePrice(offer, matches) {
+  const requiresModifierPricing = matches.some((match) => match.modifierIds.length > 0);
+  return {
+    baseCents: offer.priceCents,
+    status: requiresModifierPricing ? "modifier-adjustment-unmodeled" : "base-price-ready"
+  };
+}
+
+function generationBlockers(menu, cart, index) {
+  if (cart.status !== "ready") return [...(cart.blockers || ["Cart is not ready for candidate generation."])];
+  if (index?.restaurant !== menu.restaurant) return ["Reverse index and menu restaurants do not match."];
+  if (index?.menuStoreId !== (menu.store?.id || null)) return ["Reverse index was built for a different store menu."];
+  return [];
+}
+
+function emptyResult(menu, cart, blockers) {
+  return {
+    schemaVersion: menu.schemaVersion,
+    restaurant: menu.restaurant,
+    status: "blocked",
+    blockers,
+    candidates: [],
+    uncoveredDemandIds: (cart.demands || []).map((demand) => demand.id),
+    generationLimits: { maxConfigurationsPerCombo: MAX_CONFIGURATIONS_PER_COMBO }
+  };
+}
