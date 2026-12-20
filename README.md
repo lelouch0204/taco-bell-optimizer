@@ -71,6 +71,8 @@ Rule safety policy:
 `extension/optimizer/schema.js` defines the restaurant-neutral, JSON-serializable menu and cart-demand model. `extension/optimizer/taco-bell-adapter.js` maps the captured Taco Bell menu and inspected cart into that model, including constrained combo slots, modifiers, store identity, and cart-line provenance. It prepares input only; no optimization or cart mutation occurs yet. The design decisions are recorded in [`docs/optimizer-design.md`](docs/optimizer-design.md).
 
 The service worker also exposes read-only development messages for validating
-that model: `get-optimizer-input` and `get-optimizer-candidates`. The latter
-generates cart-relevant offers/configurations but does not choose or apply a
-recommendation.
+that model: `get-optimizer-input`, `get-optimizer-candidates`, and
+`get-optimizer-solution`. Clicking **Optimize cart** (or sending
+`get-optimizer-solution`) reads the active cart, verifies store-scoped combo and
+modifier details (`/{code}/{storeId}`, never `/0000`), and runs the exact
+solver in one step without altering the Taco Bell cart.

@@ -1,10 +1,13 @@
 import { tacoBellAdapter } from "./optimizer/taco-bell-adapter.js";
 import { generateCartCandidates } from "./optimizer/candidate-generator.js";
+import { solveCartCandidates } from "./optimizer/solver.js";
 
 const KEY = "menuCapture";
 const MENU_SNAPSHOT_KEY = "fullMenuSnapshot";
 const SESSION_COMBO_RULES_KEY = "sessionComboRules";
 const SESSION_COMBO_RULE_ATTEMPTS_KEY = "sessionComboRuleAttempts";
+const SESSION_COMBO_PRICE_OVERLAYS_KEY = "sessionComboPriceOverlays";
+const OPTIMIZER_PRICE_PREPARATION_KEY = "optimizerPricePreparation";
 const CRAWL_STATUS_KEY = "crawlStatus";
 const CART_DISCOVERY_KEY = "cartDiscovery";
 const CART_CAPTURE_KEY = "cartCapture";
@@ -24,6 +27,10 @@ let menuTemplatePromise;
 let captureWrite = Promise.resolve();
 let crawlStatusWrite = Promise.resolve();
 let cartDiscoveryWrite = Promise.resolve();
+let activeCrawl = null;
+let crawlSequence = 0;
+let cartReadSequence = 0;
+const pendingCartReads = new Map();
 
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
 
@@ -49,7 +56,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             await startConfigurationCrawl(
               result.automaticConfigurationCodes,
               sender.tab.id,
-              "automatic-template-gap"
+              "automatic-store-combos",
+              result.storeId,
+              { abortPrevious: true }
             );
           }
           return { ok: true };
@@ -61,11 +70,20 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === "get-capture") {
     return respondAsync(getCaptureForPanel(), sendResponse);
   }
+  if (message.type === "get-diagnostics") {
+    return respondAsync(
+      chrome.storage.local.get(KEY).then((data) => data[KEY] || emptyCapture()),
+      sendResponse
+    );
+  }
   if (message.type === "get-optimizer-input") {
     return respondAsync(getOptimizerInput(), sendResponse);
   }
   if (message.type === "get-optimizer-candidates") {
     return respondAsync(getOptimizerCandidates(), sendResponse);
+  }
+  if (message.type === "get-optimizer-solution") {
+    return respondAsync(getOptimizerSolution(), sendResponse);
   }
   if (message.type === "clear-capture") {
     return respondAsync(
@@ -77,6 +95,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         chrome.storage.session.remove([
           SESSION_COMBO_RULES_KEY,
           SESSION_COMBO_RULE_ATTEMPTS_KEY,
+          SESSION_COMBO_PRICE_OVERLAYS_KEY,
+          OPTIMIZER_PRICE_PREPARATION_KEY,
           CART_CAPTURE_KEY,
           CART_SNAPSHOT_KEY,
         ]),
@@ -112,7 +132,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     queueCartSnapshotSave(message.capture, sender.tab?.url);
   }
   if (message.type === "read-cart") {
-    return respondAsync(readCartFromActiveTab(), sendResponse);
+    return respondAsync(readFreshCartSnapshot(), sendResponse);
   }
   if (message.type === "start-cart-discovery") {
     return respondAsync(setCartDiscovery(true), sendResponse);
@@ -163,16 +183,66 @@ function queueCartSnapshotSave(capture, tabUrl) {
   return save;
 }
 
-async function readCartFromActiveTab() {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+async function readFreshCartSnapshot(timeoutMs = 5_000) {
+  const tab = await tacoBellTab();
   if (!tab?.id || !/^https:\/\/.*\.tacobell\.com\//.test(tab.url || "")) {
+    const existing = await chrome.storage.session.get(CART_CAPTURE_KEY);
+    if (existing[CART_CAPTURE_KEY]) {
+      await renormalizeStoredCart();
+      return { ok: true, usedCachedCart: true };
+    }
     return {
       ok: false,
       error: "Open Taco Bell's ordering site, then try again.",
     };
   }
-  await chrome.tabs.sendMessage(tab.id, { type: "read-cart" });
-  return { ok: true };
+  const requestId = `cart-read-${++cartReadSequence}-${Date.now()}`;
+  const wait = new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      pendingCartReads.delete(requestId);
+      resolve({
+        ok: false,
+        error:
+          "Timed out reading the Taco Bell cart. Refresh the tab and try again.",
+      });
+    }, timeoutMs);
+    pendingCartReads.set(requestId, (result) => {
+      clearTimeout(timer);
+      pendingCartReads.delete(requestId);
+      resolve(result);
+    });
+  });
+  try {
+    await chrome.tabs.sendMessage(tab.id, { type: "read-cart", requestId });
+  } catch {
+    const resolve = pendingCartReads.get(requestId);
+    if (resolve) {
+      resolve({
+        ok: false,
+        error: "Refresh the Taco Bell tab and try again.",
+      });
+    }
+  }
+  return wait;
+}
+
+async function renormalizeStoredCart() {
+  const [sessionData, localData, rules] = await Promise.all([
+    chrome.storage.session.get(CART_CAPTURE_KEY),
+    chrome.storage.local.get(MENU_SNAPSHOT_KEY),
+    getComboRules(),
+  ]);
+  const rawCapture = sessionData[CART_CAPTURE_KEY];
+  if (!rawCapture) return null;
+  const menuSnapshot = localData[MENU_SNAPSHOT_KEY] || null;
+  const normalized = normalizeCartSnapshot(
+    rawCapture,
+    menuSnapshot,
+    rawCapture.storeId || menuSnapshot?.store?.id || null,
+    rules
+  );
+  await chrome.storage.session.set({ [CART_SNAPSHOT_KEY]: normalized });
+  return normalized;
 }
 
 async function saveCartSnapshot(capture, tabUrl) {
@@ -198,6 +268,11 @@ async function saveCartSnapshot(capture, tabUrl) {
     [CART_CAPTURE_KEY]: rawCapture,
     [CART_SNAPSHOT_KEY]: normalized,
   });
+  const resolveWaiter =
+    capture?.requestId && pendingCartReads.get(capture.requestId);
+  if (resolveWaiter) {
+    resolveWaiter({ ok: true, cartSnapshot: normalized });
+  }
 }
 
 function emptyCartDiscovery() {
@@ -350,13 +425,20 @@ async function saveCapture(capture, tabUrl) {
   }
   const data = await chrome.storage.local.get([KEY, MENU_SNAPSHOT_KEY]);
   const snapshot = data[KEY] || emptyCapture();
-  const storeId = validStoreId(capture.storeId) || storeIdFromTabUrl(tabUrl);
-  const catalogContext = /\/products\/menu\//.test(capture.url)
-    ? `\nstore=${storeId || "unknown"}`
-    : "";
-  const baseFingerprint = `${capture.url}\n${capture.body.length}\n${capture.body.slice(0, 120)}`;
-  const fingerprint = `${baseFingerprint}${catalogContext}`;
   const isCatalog = /\/products\/menu\//.test(capture.url);
+  const urlSegment = apiUrlStoreSegment(capture.url);
+  const urlStoreId = realStoreId(urlSegment);
+  const storeId = isCatalog
+    ? urlStoreId ||
+      realStoreId(capture.storeId) ||
+      realStoreId(storeIdFromTabUrl(tabUrl))
+    : urlStoreId;
+  const catalogContext = isCatalog ? `\nstore=${storeId || "unknown"}` : "";
+  const rawBytes = Number.isInteger(capture.rawBytes)
+    ? capture.rawBytes
+    : capture.body.length;
+  const baseFingerprint = `${capture.url}\n${rawBytes}\n${capture.body.slice(0, 120)}`;
+  const fingerprint = `${baseFingerprint}${catalogContext}`;
   // Existing captures predate store provenance. Attach the ID to that same
   // snapshot once, rather than clearing its completed detail crawl.
   const attachStoreToExistingSnapshot =
@@ -366,37 +448,62 @@ async function saveCapture(capture, tabUrl) {
   const isDuplicate =
     snapshot.fingerprints.includes(fingerprint) ||
     attachStoreToExistingSnapshot;
+  const update = {};
   if (attachStoreToExistingSnapshot) snapshot.fingerprints.push(fingerprint);
   if (!isDuplicate) {
     snapshot.fingerprints.push(fingerprint);
     snapshot.responses.push({
       url: capture.url,
       method: capture.method,
+      kind: isCatalog ? "catalog" : "product-detail",
+      productCode: isCatalog
+        ? null
+        : String(json.code ?? productCodeFromUrl(capture.url) ?? ""),
+      storeId: storeId || null,
       capturedAt: capture.capturedAt,
-      bytes: capture.body.length,
-      json,
+      bytes: rawBytes,
     });
     snapshot.updatedAt = new Date().toISOString();
+    update[KEY] = snapshot;
+  } else if (attachStoreToExistingSnapshot) {
+    update[KEY] = snapshot;
   }
-  const update = { [KEY]: snapshot };
+
+  let settledDetailCode = null;
   if (isCatalog && Array.isArray(json.menuProductCategories)) {
-    // A duplicate menu response is not a new store/menu revision, so it must not
-    // erase session rules. It also has no derived data to backfill.
-    if (!isDuplicate || !data[MENU_SNAPSHOT_KEY]) {
+    const existingMenu = data[MENU_SNAPSHOT_KEY];
+    const existingHasRealStoreCatalog =
+      realStoreId(existingMenu?.store?.id) &&
+      realStoreId(apiUrlStoreSegment(existingMenu?.sourceUrl));
+    const isFallbackZeroCatalog = Boolean(
+      urlSegment && /^0+$/.test(urlSegment)
+    );
+    if (isFallbackZeroCatalog && existingHasRealStoreCatalog) {
+      if (Object.keys(update).length) await chrome.storage.local.set(update);
+      return null;
+    }
+    const storeChanged = Boolean(
+      storeId && existingMenu?.store?.id !== storeId
+    );
+    // A duplicate menu response for the same store is not a new menu revision,
+    // so it must not erase session rules.
+    if (!isDuplicate || !existingMenu || storeChanged) {
       update[MENU_SNAPSHOT_KEY] = await normalizeMenu(json, capture, storeId);
       // A new catalog can belong to a different store or menu revision. Live
       // rules are deliberately scoped to that catalog, never a global baseline.
       await chrome.storage.session.set({
         [SESSION_COMBO_RULES_KEY]: {},
         [SESSION_COMBO_RULE_ATTEMPTS_KEY]: {},
+        [SESSION_COMBO_PRICE_OVERLAYS_KEY]: {},
+        [OPTIMIZER_PRICE_PREPARATION_KEY]: null,
       });
     } else if (attachStoreToExistingSnapshot) {
       update[MENU_SNAPSHOT_KEY] = {
-        ...data[MENU_SNAPSHOT_KEY],
+        ...existingMenu,
         store: storeId
           ? {
               id: storeId,
-              source: "page-url-query",
+              source: urlStoreId ? "menu-url" : "page-url-query",
               capturedAt: capture.capturedAt,
             }
           : null,
@@ -406,24 +513,45 @@ async function saveCapture(capture, tabUrl) {
     /\/products\/[^/]+\//.test(capture.url) &&
     data[MENU_SNAPSHOT_KEY]?.products
   ) {
-    // Re-read immediately before merging a detail.  A catalog response and a
+    // Re-read immediately before merging a detail. A catalog response and a
     // detail response can arrive near each other after a page refresh; never
     // let a stale object overwrite details that another response just saved.
     const latest = await chrome.storage.local.get(MENU_SNAPSHOT_KEY);
     const menuSnapshot = latest[MENU_SNAPSHOT_KEY] || data[MENU_SNAPSHOT_KEY];
-    const catalogCombo = menuSnapshot.combos.find(
-      (combo) => combo.code === json.code
+    const activeStoreId = realStoreId(menuSnapshot.store?.id);
+    const detailStoreId = urlStoreId;
+    settledDetailCode = String(
+      json.code ?? productCodeFromUrl(capture.url) ?? ""
     );
-    const detail = normalizeProductDetail(json, catalogCombo);
+    // Ignore late responses from a previously selected store.
+    if (detailStoreId && activeStoreId && detailStoreId !== activeStoreId) {
+      if (Object.keys(update).length) await chrome.storage.local.set(update);
+      settleActiveCrawlCode(settledDetailCode);
+      return null;
+    }
+    const catalogCombo = menuSnapshot.combos.find(
+      (combo) => baseProductCode(combo.code) === baseProductCode(json.code)
+    );
+    const detail = {
+      ...normalizeProductDetail(json, catalogCombo),
+      source: "live",
+      storeId: detailStoreId,
+      capturedAt: capture.capturedAt,
+      sourceUrl: capture.url,
+    };
     menuSnapshot.productDetails ||= {};
-    const existingDetail = menuSnapshot.productDetails[json.code];
-    if (!existingDetail || shouldReplaceProductDetail(existingDetail, detail)) {
-      menuSnapshot.productDetails[json.code] = detail;
+    const detailKey = String(json.code);
+    const existingDetail = menuSnapshot.productDetails[detailKey];
+    if (shouldReplaceProductDetail(existingDetail, detail, activeStoreId)) {
+      menuSnapshot.productDetails[detailKey] = detail;
+    }
+    if (catalogCombo && detailStoreId) {
+      await saveLiveComboPricing(detail, menuSnapshot, capture, detailStoreId);
     }
     const comboOutcome =
       catalogCombo &&
       (await saveSessionComboRule(detail, catalogCombo, capture));
-    await recordCrawlResult(json.code, comboOutcome?.status || "captured");
+    await recordCrawlResult(detailKey, comboOutcome?.status || "captured");
     const requiredProductCount = menuSnapshot.products.filter(
       (product) => product.modifiable
     ).length;
@@ -438,35 +566,43 @@ async function saveCapture(capture, tabUrl) {
     };
     update[MENU_SNAPSHOT_KEY] = menuSnapshot;
   }
-  await chrome.storage.local.set(update);
-  // The bundled template supplies known configuration structure immediately.
-  // Only products absent from that template need live detail requests, so menu
-  // capture stays fast and no operator action is required in the normal flow.
+
+  if (Object.keys(update).length) {
+    await chrome.storage.local.set(update);
+  }
+  if (settledDetailCode) {
+    settleActiveCrawlCode(settledDetailCode);
+  }
   if (!isCatalog) return null;
   const menuSnapshot = update[MENU_SNAPSHOT_KEY] || data[MENU_SNAPSHOT_KEY];
   return menuSnapshot
     ? {
+        storeId: realStoreId(menuSnapshot.store?.id),
         automaticConfigurationCodes:
-          await configurationCodesRequiringCapture(menuSnapshot),
+          storeComboCodesRequiringCapture(menuSnapshot),
       }
     : null;
 }
 
-async function configurationCodesRequiringCapture(menuSnapshot) {
-  const rules = await getComboRules();
-  const templateGaps =
-    menuSnapshot.completeness.configuration.unknownProductCodes || [];
-  // A new combo can have a generic configuration record but still lack a
-  // verified slot rule. Re-request only those exceptional combos automatically.
-  const unresolvedCombos = menuSnapshot.combos
-    .filter(
-      (combo) =>
-        !rules.combos[combo.code] &&
-        menuSnapshot.productDetails?.[combo.code]?.comboRuleValidation
-          ?.complete !== true
-    )
-    .map((combo) => combo.code);
-  return [...new Set([...templateGaps, ...unresolvedCombos])];
+function storeComboCodesRequiringCapture(menuSnapshot) {
+  const activeStoreId = realStoreId(menuSnapshot?.store?.id);
+  if (!activeStoreId) return [];
+  return [
+    ...new Set(
+      (menuSnapshot.combos || [])
+        .filter((combo) => {
+          if (combo.availableInStore !== true || combo.purchasable !== true)
+            return false;
+          const detail = productDetailForCode(menuSnapshot, combo.code);
+          return !(
+            detail?.source === "live" &&
+            detail?.storeId === activeStoreId &&
+            detail?.comboRuleValidation?.complete === true
+          );
+        })
+        .map((combo) => baseProductCode(combo.code))
+    ),
+  ];
 }
 
 function storeIdFromTabUrl(tabUrl) {
@@ -481,6 +617,42 @@ function storeIdFromTabUrl(tabUrl) {
 
 function validStoreId(storeId) {
   return typeof storeId === "string" && /^\d+$/.test(storeId) ? storeId : null;
+}
+
+function realStoreId(storeId) {
+  return typeof storeId === "string" &&
+    /^\d+$/.test(storeId) &&
+    !/^0+$/.test(storeId)
+    ? storeId
+    : null;
+}
+
+function apiUrlStoreSegment(url) {
+  if (!url) return null;
+  let path;
+  try {
+    path = new URL(url, "https://www.tacobell.com").pathname;
+  } catch {
+    return null;
+  }
+  return (
+    path.match(/\/products\/menu\/([^/?#]+)\/?$/)?.[1] ||
+    path.match(/\/products\/[^/?#]+\/([^/?#]+)\/?$/)?.[1] ||
+    null
+  );
+}
+
+function baseProductCode(code) {
+  return code == null ? null : String(code).replace(/Main$/, "");
+}
+
+function productDetailForCode(menuSnapshot, code) {
+  if (code == null || !menuSnapshot?.productDetails) return null;
+  return (
+    menuSnapshot.productDetails[String(code)] ||
+    menuSnapshot.productDetails[baseProductCode(code)] ||
+    null
+  );
 }
 
 async function saveSkippedCapture(capture) {
@@ -498,13 +670,16 @@ async function saveSkippedCapture(capture) {
       skippedReason: capture.skippedReason,
     });
     snapshot.updatedAt = new Date().toISOString();
+    await chrome.storage.local.set({ [KEY]: snapshot });
   }
   const menuSnapshot = data[MENU_SNAPSHOT_KEY];
   const productCode = productCodeFromUrl(capture.url);
   if (
     menuSnapshot &&
     productCode &&
-    menuSnapshot.combos.some((combo) => combo.code === productCode)
+    menuSnapshot.combos.some(
+      (combo) => baseProductCode(combo.code) === baseProductCode(productCode)
+    )
   ) {
     const sessionData = await chrome.storage.session.get(
       SESSION_COMBO_RULE_ATTEMPTS_KEY
@@ -520,7 +695,10 @@ async function saveSkippedCapture(capture) {
       [SESSION_COMBO_RULE_ATTEMPTS_KEY]: attempts,
     });
   }
-  await chrome.storage.local.set({ [KEY]: snapshot });
+  if (productCode) {
+    await recordCrawlResult(productCode, "response-too-large");
+    settleActiveCrawlCode(productCode);
+  }
 }
 
 function productCodeFromUrl(url) {
@@ -555,8 +733,16 @@ async function getCaptureForPanel() {
     ...persistedRules,
     ...(sessionData[SESSION_COMBO_RULES_KEY] || {}),
   };
+  const capture = data[KEY] || emptyCapture();
   return {
-    capture: data[KEY] || emptyCapture(),
+    captureSummary: {
+      responseCount: capture.responses.length,
+      totalBytes: capture.responses.reduce(
+        (total, response) => total + (response.bytes || 0),
+        0
+      ),
+      updatedAt: capture.updatedAt || null,
+    },
     menuSnapshot:
       menuSnapshot &&
       addComboRuleCoverage(
@@ -580,7 +766,11 @@ async function getCaptureForPanel() {
 async function getOptimizerInput() {
   const [localData, sessionData, bundledRules] = await Promise.all([
     chrome.storage.local.get(MENU_SNAPSHOT_KEY),
-    chrome.storage.session.get([CART_SNAPSHOT_KEY, SESSION_COMBO_RULES_KEY]),
+    chrome.storage.session.get([
+      CART_SNAPSHOT_KEY,
+      SESSION_COMBO_RULES_KEY,
+      SESSION_COMBO_PRICE_OVERLAYS_KEY,
+    ]),
     getComboRules(),
   ]);
   const menuSnapshot = localData[MENU_SNAPSHOT_KEY] || null;
@@ -609,7 +799,11 @@ async function getOptimizerInput() {
   const input = tacoBellAdapter.createInput(
     menuSnapshot,
     sessionData[CART_SNAPSHOT_KEY] || null,
-    comboRules
+    comboRules,
+    liveComboPricingForMenu(
+      menuSnapshot,
+      sessionData[SESSION_COMBO_PRICE_OVERLAYS_KEY] || {}
+    )
   );
   return {
     ok: input.ok,
@@ -631,11 +825,267 @@ async function getOptimizerCandidates() {
   const candidates = generateCartCandidates(input.menu, input.cart);
   return {
     ok: candidates.status === "ready",
-    error: candidates.status === "ready" ? null : candidates.blockers[0] || "Candidates are not ready.",
+    error:
+      candidates.status === "ready"
+        ? null
+        : candidates.blockers[0] || "Candidates are not ready.",
     menu: input.menu,
     cart: input.cart,
-    candidates
+    candidates,
   };
+}
+
+async function getOptimizerSolution() {
+  const [localData] = await Promise.all([
+    chrome.storage.local.get(MENU_SNAPSHOT_KEY),
+  ]);
+  const initialMenu = localData[MENU_SNAPSHOT_KEY] || null;
+  const activeStoreId = realStoreId(initialMenu?.store?.id);
+  if (!activeStoreId) {
+    return {
+      ok: false,
+      error: "Select a Taco Bell store and capture its menu before optimizing.",
+      solution: null,
+    };
+  }
+
+  const cartRead = await readFreshCartSnapshot();
+  if (!cartRead.ok) {
+    return {
+      ok: false,
+      error: cartRead.error,
+      solution: null,
+    };
+  }
+
+  if (activeCrawl && activeCrawl.storeId === activeStoreId) {
+    await activeCrawl.promise;
+    await captureWrite;
+  }
+
+  const [freshLocal, freshSession] = await Promise.all([
+    chrome.storage.local.get(MENU_SNAPSHOT_KEY),
+    chrome.storage.session.get([
+      CART_CAPTURE_KEY,
+      SESSION_COMBO_RULE_ATTEMPTS_KEY,
+    ]),
+  ]);
+  const menuSnapshot = freshLocal[MENU_SNAPSHOT_KEY] || null;
+  const rawCart = freshSession[CART_CAPTURE_KEY] || null;
+  const attempts = freshSession[SESSION_COMBO_RULE_ATTEMPTS_KEY] || {};
+  const onDemandCodes = new Set();
+
+  for (const code of collectModifiedCartCodes(rawCart?.records)) {
+    const detail = productDetailForCode(menuSnapshot, code);
+    if (!(detail?.source === "live" && detail?.storeId === activeStoreId)) {
+      onDemandCodes.add(code);
+    }
+  }
+
+  for (const combo of menuSnapshot?.combos || []) {
+    if (combo.availableInStore !== true || combo.purchasable !== true) continue;
+    const detail = productDetailForCode(menuSnapshot, combo.code);
+    const hasLiveCompleteDetail =
+      detail?.source === "live" &&
+      detail?.storeId === activeStoreId &&
+      detail?.comboRuleValidation?.complete === true;
+    if (hasLiveCompleteDetail) continue;
+    const attemptKind = attempts[combo.code]?.kind;
+    if (
+      attemptKind !== "incomplete-detail" &&
+      attemptKind !== "response-too-large"
+    ) {
+      onDemandCodes.add(baseProductCode(combo.code));
+    }
+  }
+
+  await renormalizeStoredCart();
+  const prelimInput = await getOptimizerInput();
+  if (prelimInput.ok) {
+    const prelimCandidates = generateCartCandidates(
+      prelimInput.menu,
+      prelimInput.cart
+    );
+    if (prelimCandidates.status === "ready") {
+      for (const code of relevantCombosMissingLivePricing(
+        prelimInput.menu,
+        prelimCandidates
+      )) {
+        onDemandCodes.add(baseProductCode(code));
+      }
+    }
+  }
+
+  if (onDemandCodes.size) {
+    const crawl = await crawlAndWait(
+      [...onDemandCodes],
+      activeStoreId,
+      "optimizer-on-demand"
+    );
+    if (!crawl.ok) {
+      return {
+        ok: false,
+        error: crawl.error,
+        solution: null,
+      };
+    }
+  }
+
+  await renormalizeStoredCart();
+  const candidateResponse = await getOptimizerCandidates();
+  if (!candidateResponse.ok) return { ...candidateResponse, solution: null };
+  const missingPriceCodes = relevantCombosMissingLivePricing(
+    candidateResponse.menu,
+    candidateResponse.candidates
+  );
+  if (missingPriceCodes.length) {
+    return {
+      ok: false,
+      error: `Could not verify live store pricing for combo(s): ${missingPriceCodes.join(", ")}.`,
+      cart: candidateResponse.cart,
+      candidates: candidateResponse.candidates,
+      solution: null,
+    };
+  }
+  const solution = solveCartCandidates(
+    candidateResponse.cart,
+    candidateResponse.candidates
+  );
+  return {
+    ok: solution.status === "optimal",
+    error:
+      solution.status === "optimal"
+        ? null
+        : solution.blockers[0] || "No safe solution was found.",
+    cart: candidateResponse.cart,
+    candidates: candidateResponse.candidates,
+    solution,
+  };
+}
+
+function collectModifiedCartCodes(records, result = new Set()) {
+  for (const node of Array.isArray(records) ? records : []) {
+    if (Array.isArray(node?.modifiers) && node.modifiers.length > 0) {
+      const code = baseProductCode(cartProductCode(node));
+      if (code) result.add(code);
+    }
+    if (Array.isArray(node?.items) && node.items.length > 0) {
+      collectModifiedCartCodes(node.items, result);
+    }
+  }
+  return result;
+}
+
+function liveComboPricingForMenu(menuSnapshot, overlays) {
+  const storeId = realStoreId(menuSnapshot?.store?.id);
+  if (!storeId) return {};
+  const menuCapturedAt = menuSnapshot?.capturedAt || null;
+  const fromDetails = {};
+  for (const detail of Object.values(menuSnapshot?.productDetails || {})) {
+    if (
+      detail?.source === "live" &&
+      detail?.storeId === storeId &&
+      detail?.comboRuleValidation?.complete &&
+      detail?.comboRule
+    ) {
+      fromDetails[String(detail.code)] = {
+        storeId,
+        menuCapturedAt,
+        capturedAt: detail.capturedAt || menuCapturedAt,
+        sourceUrl: detail.sourceUrl || null,
+        rule: detail.comboRule,
+      };
+    }
+  }
+  const fromOverlays = Object.fromEntries(
+    Object.entries(overlays || {}).filter(
+      ([, overlay]) =>
+        overlay?.storeId === storeId &&
+        overlay?.menuCapturedAt === menuCapturedAt &&
+        overlay?.rule
+    )
+  );
+  return { ...fromDetails, ...fromOverlays };
+}
+
+function relevantCombosMissingLivePricing(menu, candidateResult) {
+  return [
+    ...new Set(
+      candidateResult.candidates
+        .filter(
+          (candidate) =>
+            candidate.kind === "combo-configuration" &&
+            menu.offers[candidate.offerId]?.pricingStatus !== "live"
+        )
+        .map((candidate) => menu.offers[candidate.offerId].sourceId)
+    ),
+  ];
+}
+
+async function saveLiveComboPricing(
+  detail,
+  menuSnapshot,
+  capture,
+  capturedStoreId
+) {
+  const storeId = capturedStoreId || menuSnapshot.store?.id || null;
+  const menuCapturedAt = menuSnapshot.capturedAt || null;
+  const data = await chrome.storage.session.get([
+    SESSION_COMBO_PRICE_OVERLAYS_KEY,
+    OPTIMIZER_PRICE_PREPARATION_KEY,
+  ]);
+  const preparation = data[OPTIMIZER_PRICE_PREPARATION_KEY];
+  const belongsToPreparation =
+    preparation?.storeId === storeId &&
+    preparation?.menuCapturedAt === menuCapturedAt &&
+    preparation.requestedCodes?.includes(String(detail.code));
+
+  if (detail.comboRuleValidation?.complete && detail.comboRule && storeId) {
+    const overlays = data[SESSION_COMBO_PRICE_OVERLAYS_KEY] || {};
+    overlays[String(detail.code)] = {
+      storeId,
+      menuCapturedAt,
+      capturedAt: capture.capturedAt,
+      sourceUrl: capture.url,
+      rule: detail.comboRule,
+    };
+    await chrome.storage.session.set({
+      [SESSION_COMBO_PRICE_OVERLAYS_KEY]: overlays,
+    });
+    if (belongsToPreparation) {
+      preparation.completedCodes = [
+        ...new Set([...preparation.completedCodes, String(detail.code)]),
+      ];
+      delete preparation.failed[String(detail.code)];
+      finalizePricePreparation(preparation);
+      await chrome.storage.session.set({
+        [OPTIMIZER_PRICE_PREPARATION_KEY]: preparation,
+      });
+    }
+    return;
+  }
+
+  if (belongsToPreparation) {
+    preparation.failed[String(detail.code)] =
+      detail.comboRuleValidation?.issues?.join(" ") ||
+      "Product detail did not provide complete combo pricing.";
+    finalizePricePreparation(preparation);
+    await chrome.storage.session.set({
+      [OPTIMIZER_PRICE_PREPARATION_KEY]: preparation,
+    });
+  }
+}
+
+function finalizePricePreparation(preparation) {
+  const settled = new Set([
+    ...preparation.completedCodes,
+    ...Object.keys(preparation.failed || {}),
+  ]);
+  if (settled.size < preparation.requestedCodes.length) return;
+  preparation.state = Object.keys(preparation.failed || {}).length
+    ? "incomplete"
+    : "complete";
+  preparation.completedAt = new Date().toISOString();
 }
 
 function normalizeCartSnapshot(rawCapture, menuSnapshot, cartStoreId, rules) {
@@ -731,7 +1181,10 @@ function normalizeCartLine(
   const productCode = cartProductCode(record);
   const quantity =
     Number.isInteger(record?.qty) && record.qty > 0 ? record.qty : null;
-  const product = productCode ? productsByCode.get(productCode) : null;
+  const product = productCode
+    ? productsByCode.get(productCode) ||
+      productsByCode.get(baseProductCode(productCode))
+    : null;
   const status =
     !productCode || !quantity
       ? "invalid-line"
@@ -766,7 +1219,7 @@ function normalizeCartLine(
 }
 
 function normalizeCartModifiers(modifiers, parentProductCode, menuSnapshot) {
-  const detail = menuSnapshot.productDetails?.[parentProductCode];
+  const detail = productDetailForCode(menuSnapshot, parentProductCode);
   return (Array.isArray(modifiers) ? modifiers : []).map(
     (modifier, position) => {
       const modifierCode = cartProductCode(modifier);
@@ -828,7 +1281,10 @@ function normalizeCartItems(
   return (Array.isArray(components) ? components : []).map(
     (component, position) => {
       const productCode = cartProductCode(component);
-      const product = productCode ? productsByCode.get(productCode) : null;
+      const product = productCode
+        ? productsByCode.get(productCode) ||
+          productsByCode.get(baseProductCode(productCode))
+        : null;
       const slot = comboSlotForComponent(
         parentProductCode,
         component?.groupCode,
@@ -876,8 +1332,11 @@ function comboSlotForComponent(
   menuSnapshot,
   rules
 ) {
-  const liveRule = menuSnapshot.productDetails?.[comboCode]?.comboRule;
-  const rule = liveRule || rules.combos?.[comboCode];
+  const liveRule = productDetailForCode(menuSnapshot, comboCode)?.comboRule;
+  const rule =
+    liveRule ||
+    rules.combos?.[comboCode] ||
+    rules.combos?.[baseProductCode(comboCode)];
   const slot = rule?.slots?.find(
     (entry) => String(entry.groupId) === String(groupCode)
   );
@@ -973,36 +1432,127 @@ function configurationCoverage(menuSnapshot, crawlStatus) {
 async function startConfigurationCrawl(
   productCodes,
   tabId = null,
-  mode = "manual"
+  mode = "manual",
+  storeId = null,
+  { abortPrevious = false } = {}
 ) {
-  const codes = [...new Set(productCodes || [])];
+  const codes = [
+    ...new Set((productCodes || []).map(baseProductCode).filter(Boolean)),
+  ];
   if (!codes.length) return { ok: true, total: 0 };
-  const tab = tabId
-    ? await chrome.tabs.get(tabId)
-    : (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
+  const tab = tabId ? await chrome.tabs.get(tabId) : await tacoBellTab();
   if (!tab?.id || !/^https:\/\/.*\.tacobell\.com\//.test(tab.url || "")) {
     return {
       ok: false,
       error: "Open Taco Bell's ordering site, then try again.",
     };
   }
-  await chrome.storage.local.set({
-    [CRAWL_STATUS_KEY]: {
-      state: "running",
-      mode,
-      startedAt: new Date().toISOString(),
-      total: codes.length,
-      completed: 0,
-      items: Object.fromEntries(
-        codes.map((code) => [code, { state: "pending" }])
-      ),
-    },
+  const localData = await chrome.storage.local.get([
+    MENU_SNAPSHOT_KEY,
+    CRAWL_STATUS_KEY,
+  ]);
+  const effectiveStoreId =
+    realStoreId(storeId) ||
+    realStoreId(localData[MENU_SNAPSHOT_KEY]?.store?.id);
+  const existingStatus = localData[CRAWL_STATUS_KEY];
+  const mergedItems =
+    !abortPrevious && existingStatus?.storeId === effectiveStoreId
+      ? { ...(existingStatus?.items || {}) }
+      : {};
+  for (const code of codes) mergedItems[code] = { state: "pending" };
+  const crawlId = `crawl-${++crawlSequence}-${Date.now()}`;
+  await queueCrawlStatusWrite(() =>
+    chrome.storage.local.set({
+      [CRAWL_STATUS_KEY]: {
+        crawlId,
+        storeId: effectiveStoreId,
+        state: "running",
+        mode,
+        startedAt: new Date().toISOString(),
+        total: codes.length,
+        completed: 0,
+        items: mergedItems,
+      },
+    })
+  );
+  if (activeCrawl) {
+    if (activeCrawl.finishTimer) clearTimeout(activeCrawl.finishTimer);
+    activeCrawl.resolve({ aborted: abortPrevious });
+    activeCrawl = null;
+  }
+  let resolveCrawl;
+  const promise = new Promise((resolve) => {
+    resolveCrawl = resolve;
   });
-  await chrome.tabs.sendMessage(tab.id, {
-    type: "crawl-configurations",
-    productCodes: codes,
-  });
-  return { ok: true, total: codes.length };
+  activeCrawl = {
+    crawlId,
+    storeId: effectiveStoreId,
+    requestedCodes: new Set(codes),
+    settledCodes: new Set(),
+    promise,
+    resolve: resolveCrawl,
+    finishTimer: null,
+  };
+  try {
+    await chrome.tabs.sendMessage(tab.id, {
+      type: "crawl-configurations",
+      crawlId,
+      productCodes: codes,
+      storeId: effectiveStoreId,
+      abortPrevious,
+    });
+  } catch {
+    const failedCrawl = activeCrawl;
+    activeCrawl = null;
+    failedCrawl.resolve({ ok: false });
+    return {
+      ok: false,
+      error: "Refresh the Taco Bell tab and try again.",
+    };
+  }
+  return { ok: true, total: codes.length, crawlId, promise };
+}
+
+function settleActiveCrawlCode(code) {
+  if (!activeCrawl || code == null) return;
+  const normalized = baseProductCode(code);
+  if (!activeCrawl.requestedCodes.has(normalized)) return;
+  activeCrawl.settledCodes.add(normalized);
+  if (activeCrawl.settledCodes.size >= activeCrawl.requestedCodes.size) {
+    if (activeCrawl.finishTimer) clearTimeout(activeCrawl.finishTimer);
+    const finished = activeCrawl;
+    activeCrawl = null;
+    finished.resolve({ ok: true });
+  }
+}
+
+async function crawlAndWait(productCodes, storeId, mode, timeoutMs = 45_000) {
+  const crawl = await startConfigurationCrawl(
+    productCodes,
+    null,
+    mode,
+    storeId
+  );
+  if (!crawl.ok || !crawl.promise) return crawl;
+  const timerPromise = new Promise((resolve) =>
+    setTimeout(() => resolve({ timedOut: true }), timeoutMs)
+  );
+  await Promise.race([crawl.promise, timerPromise]);
+  await captureWrite;
+  return { ok: true, total: crawl.total };
+}
+
+async function tacoBellTab() {
+  const active = (
+    await chrome.tabs.query({ active: true, currentWindow: true })
+  )[0];
+  if (/^https:\/\/.*\.tacobell\.com\//.test(active?.url || "")) return active;
+  // Side-panel and DevTools calls can make an extension page the active tab.
+  // In that case use an already-open Taco Bell tab to keep price preparation
+  // independent of where the operator opened the debug console.
+  return (
+    (await chrome.tabs.query({ url: ["https://*.tacobell.com/*"] }))[0] || null
+  );
 }
 
 async function retryMissingConfigurations() {
@@ -1011,7 +1561,10 @@ async function retryMissingConfigurations() {
     return { ok: false, error: "Capture a menu catalog before retrying." };
   const coverage = configurationCoverage(data[MENU_SNAPSHOT_KEY]);
   return startConfigurationCrawl(
-    coverage.missing.map((product) => product.code)
+    coverage.missing.map((product) => product.code),
+    null,
+    "manual-retry",
+    realStoreId(data[MENU_SNAPSHOT_KEY]?.store?.id)
   );
 }
 
@@ -1019,23 +1572,107 @@ async function recordCrawlProgress(progress) {
   const data = await chrome.storage.local.get(CRAWL_STATUS_KEY);
   const status = data[CRAWL_STATUS_KEY];
   if (!status) return;
+  if (progress.crawlId && status.crawlId && progress.crawlId !== status.crawlId)
+    return;
   status.completed = progress.completed ?? status.completed;
   status.total = progress.total ?? status.total;
   if (progress.productCode && status.items[progress.productCode]) {
-    status.items[progress.productCode] = {
-      ...status.items[progress.productCode],
-      state: progress.phase,
-      ...(progress.responseStatus == null
-        ? {}
-        : { responseStatus: progress.responseStatus }),
-      ...(progress.contentType == null
-        ? {}
-        : { contentType: progress.contentType }),
-    };
+    if (progress.phase === "requesting") {
+      status.items[progress.productCode] = { state: "requesting" };
+    } else {
+      status.items[progress.productCode] = {
+        ...status.items[progress.productCode],
+        state: progress.phase,
+        ...(progress.responseStatus == null
+          ? {}
+          : { responseStatus: progress.responseStatus }),
+        ...(progress.contentType == null
+          ? {}
+          : { contentType: progress.contentType }),
+      };
+    }
   }
   if (progress.phase === "requests-finished")
     status.state = "requests-finished";
   await chrome.storage.local.set({ [CRAWL_STATUS_KEY]: status });
+  if (
+    progress.productCode &&
+    ["timed-out", "request-failed", "non-json-response"].includes(
+      progress.phase
+    )
+  ) {
+    settleActiveCrawlCode(progress.productCode);
+    await recordOptimizerPriceFailure(
+      progress.productCode,
+      `Live price request ${progress.phase.replaceAll("-", " ")}.`
+    );
+  }
+  if (progress.phase === "requests-finished") {
+    const finishedCrawl =
+      activeCrawl &&
+      (!progress.crawlId || activeCrawl.crawlId === progress.crawlId)
+        ? activeCrawl
+        : null;
+    if (finishedCrawl) {
+      if (finishedCrawl.finishTimer) clearTimeout(finishedCrawl.finishTimer);
+      finishedCrawl.finishTimer = setTimeout(async () => {
+        await captureWrite;
+        await finalizeUncapturedOptimizerPrices().catch((error) =>
+          console.warn("Could not finalize live combo pricing.", error)
+        );
+        if (activeCrawl === finishedCrawl) {
+          activeCrawl = null;
+          finishedCrawl.resolve({ ok: true });
+        }
+      }, 1_500);
+    } else {
+      setTimeout(() => {
+        finalizeUncapturedOptimizerPrices().catch((error) =>
+          console.warn("Could not finalize live combo pricing.", error)
+        );
+      }, 1_500);
+    }
+  }
+}
+
+async function recordOptimizerPriceFailure(code, reason) {
+  const data = await chrome.storage.session.get(
+    OPTIMIZER_PRICE_PREPARATION_KEY
+  );
+  const preparation = data[OPTIMIZER_PRICE_PREPARATION_KEY];
+  if (
+    preparation?.state !== "running" ||
+    !preparation.requestedCodes?.includes(String(code))
+  ) {
+    return;
+  }
+  preparation.failed[String(code)] = reason;
+  finalizePricePreparation(preparation);
+  await chrome.storage.session.set({
+    [OPTIMIZER_PRICE_PREPARATION_KEY]: preparation,
+  });
+}
+
+async function finalizeUncapturedOptimizerPrices() {
+  const data = await chrome.storage.session.get(
+    OPTIMIZER_PRICE_PREPARATION_KEY
+  );
+  const preparation = data[OPTIMIZER_PRICE_PREPARATION_KEY];
+  if (preparation?.state !== "running") return;
+  const settled = new Set([
+    ...preparation.completedCodes,
+    ...Object.keys(preparation.failed || {}),
+  ]);
+  for (const code of preparation.requestedCodes) {
+    if (!settled.has(code)) {
+      preparation.failed[code] =
+        "Crawl finished without a usable live combo-price response.";
+    }
+  }
+  finalizePricePreparation(preparation);
+  await chrome.storage.session.set({
+    [OPTIMIZER_PRICE_PREPARATION_KEY]: preparation,
+  });
 }
 
 async function recordCrawlResult(code, state) {
@@ -1284,7 +1921,14 @@ async function normalizeMenu(menu, capture, storeId) {
         (product) =>
           product.modifiable && template.productDetails?.[product.code]
       )
-      .map((product) => [product.code, template.productDetails[product.code]])
+      .map((product) => [
+        product.code,
+        {
+          ...template.productDetails[product.code],
+          source: "template",
+          storeId: null,
+        },
+      ])
   );
   const unknownConfigurationCodes = products
     .filter((product) => product.modifiable && !productDetails[product.code])
@@ -1369,11 +2013,38 @@ function normalizeProductDetail(product, catalogCombo) {
   };
 }
 
-function shouldReplaceProductDetail(existing, candidate) {
-  return (
+function shouldReplaceProductDetail(existing, candidate, activeStoreId) {
+  if (!existing) return true;
+  if (
+    existing.comboRuleValidation?.complete === true &&
+    candidate.comboRuleValidation &&
+    candidate.comboRuleValidation.complete !== true &&
+    existing.storeId === candidate.storeId
+  ) {
+    return false;
+  }
+  if (existing.source !== "live" && candidate.source === "live") return true;
+  if (
+    activeStoreId &&
+    candidate.storeId === activeStoreId &&
+    existing.storeId !== activeStoreId
+  ) {
+    return true;
+  }
+  if (
     existing.comboRuleValidation?.complete !== true &&
     candidate.comboRuleValidation?.complete === true
-  );
+  ) {
+    return true;
+  }
+  if (
+    !candidate.comboRuleValidation &&
+    candidate.source === "live" &&
+    (candidate.storeId === activeStoreId || !existing.storeId)
+  ) {
+    return true;
+  }
+  return false;
 }
 
 function validateComboRule(product, catalogCombo) {

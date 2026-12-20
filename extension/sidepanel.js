@@ -8,19 +8,16 @@ function readableBytes(bytes) {
 }
 async function refresh() {
   const {
-    capture,
+    captureSummary,
     menuSnapshot,
     configurationCoverage,
     cartDiscovery,
     cartSnapshot,
   } = await getCapture();
-  const bytes = capture.responses.reduce(
-    (total, response) => total + response.bytes,
-    0
-  );
+  const bytes = captureSummary?.totalBytes ?? 0;
   $("count").textContent = menuSnapshot
     ? `${menuSnapshot.completeness.uniqueProductCount} products in ${menuSnapshot.completeness.categoryCount} categories`
-    : capture.responses.length;
+    : (captureSummary?.responseCount ?? 0);
   $("bytes").textContent = readableBytes(bytes);
   const config = menuSnapshot?.completeness.configuration;
   const comboRules = menuSnapshot?.comboRuleCoverage;
@@ -66,7 +63,77 @@ async function refresh() {
     ? `Catalog complete. ${menuSnapshot.combos.length} combos/party packs found. Rules: ${comboRules.baseline} baseline, ${comboRules.session} live (${comboRules.selectable} selectable, ${comboRules.fixed} fixed defaults), ${comboRules.missing} unknown (${comboRules.incomplete} rejected as incomplete, ${comboRules.tooLarge} too large to capture). Configuration details: ${config.capturedProductCount}/${config.requiredProductCount}.`
     : "No complete menu-catalog response captured yet.";
 }
+
+function money(cents) {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+  }).format(cents / 100);
+}
+
+function showOptimization(result) {
+  const summary = $("optimizer-summary");
+  const items = $("optimizer-results");
+  items.replaceChildren();
+  if (!result?.ok || result.solution?.status !== "optimal") {
+    summary.textContent = result?.error
+      ? `Optimization blocked: ${result.error}`
+      : "Optimization not ready";
+    for (const blocker of result?.solution?.blockers || []) {
+      const item = document.createElement("li");
+      item.textContent = blocker;
+      items.append(item);
+    }
+    return;
+  }
+  const solution = result.solution;
+  summary.textContent = Number.isInteger(solution.estimatedTotalCents)
+    ? `Optimal plan: ${money(solution.estimatedTotalCents)}${solution.modifierCents > 0 ? ` (includes ${money(solution.modifierCents)} in customizations)` : ""}`
+    : `Optimal plan: ${money(solution.optimizationCents)} + customizations`;
+  for (const selection of solution.selections) {
+    const item = document.createElement("li");
+    const candidate = selection.candidate;
+    const matchedSlotIds = new Set(
+      (candidate.demandMatches || [])
+        .map((match) => (match.fulfillmentKey || "").split("\n")[3])
+        .filter(Boolean)
+    );
+    const choices = (candidate.selections || [])
+      .filter((choice) => choice.quantity > 0)
+      .map((choice) => {
+        const label =
+          choice.choiceName || choice.name || choice.itemName || choice.itemId;
+        const surcharge =
+          Number.isInteger(choice.surchargeCents) && choice.surchargeCents > 0
+            ? ` (+${money(choice.surchargeCents)})`
+            : "";
+        const included =
+          choice.slotId && !matchedSlotIds.has(choice.slotId)
+            ? " [included]"
+            : "";
+        return `${label}${surcharge}${included}`;
+      })
+      .join(", ");
+    item.textContent = `${selection.quantity} × ${candidate.offerName} — ${money(candidate.price.optimizationCents)}${choices ? ` (${choices})` : ""}`;
+    items.append(item);
+  }
+}
 $("refresh").addEventListener("click", refresh);
+$("optimize-cart").addEventListener("click", async () => {
+  const button = $("optimize-cart");
+  button.disabled = true;
+  $("optimizer-summary").textContent =
+    "Reading cart and verifying live store prices…";
+  $("optimizer-results").replaceChildren();
+  try {
+    const result = await chrome.runtime.sendMessage({
+      type: "get-optimizer-solution",
+    });
+    showOptimization(result);
+  } finally {
+    button.disabled = false;
+  }
+});
 $("capture-config").addEventListener("click", async () => {
   const { menuSnapshot } = await getCapture();
   if (!menuSnapshot) return;
@@ -143,8 +210,11 @@ function downloadJson(data, prefix) {
   URL.revokeObjectURL(link.href);
 }
 $("export").addEventListener("click", async () => {
-  const { capture, menuSnapshot } = await getCapture();
-  downloadJson(menuSnapshot || capture, "taco-bell-menu-catalog");
+  const { menuSnapshot } = await getCapture();
+  const payload =
+    menuSnapshot ||
+    (await chrome.runtime.sendMessage({ type: "get-diagnostics" }));
+  downloadJson(payload, "taco-bell-menu-catalog");
 });
 $("export-combo-rules").addEventListener("click", async () => {
   const rules = await chrome.runtime.sendMessage({
@@ -153,8 +223,10 @@ $("export-combo-rules").addEventListener("click", async () => {
   downloadJson(rules, "taco-bell-combo-rules-candidate");
 });
 $("export-raw").addEventListener("click", async () => {
-  const { capture } = await getCapture();
-  downloadJson(capture, "taco-bell-menu-diagnostics");
+  const diagnostics = await chrome.runtime.sendMessage({
+    type: "get-diagnostics",
+  });
+  downloadJson(diagnostics, "taco-bell-menu-diagnostics");
 });
 $("export-cart-discovery").addEventListener("click", async () => {
   const { cartDiscovery } = await getCapture();
@@ -167,5 +239,13 @@ $("export-cart-inspection").addEventListener("click", async () => {
     "taco-bell-cart-inspection"
   );
 });
+let refreshTimer = null;
+function scheduleRefresh() {
+  if (refreshTimer) clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(() => {
+    refreshTimer = null;
+    refresh();
+  }, 150);
+}
+chrome.storage.onChanged.addListener(() => scheduleRefresh());
 refresh();
-setInterval(refresh, 1500);

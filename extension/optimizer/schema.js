@@ -64,8 +64,8 @@ export function modifierId(
  * }
  *
  * A slot choice is `{ itemId, sourceId, name, available, purchasable,
- * priceCents }`. `priceCents` is retained as reported by a restaurant; it is
- * not assumed to be a surcharge until that restaurant's adapter confirms it.
+ * surchargeCents }`. `surchargeCents` is configuration-specific: it is the
+ * amount added to this offer when that exact slot choice is selected.
  */
 
 /**

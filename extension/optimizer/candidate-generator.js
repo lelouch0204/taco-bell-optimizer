@@ -1,35 +1,60 @@
 import { validateOptimizerCart, validateOptimizerMenu } from "./schema.js";
 import { buildReverseIndex, eligiblePathsForItem } from "./reverse-index.js";
 
-const MAX_CONFIGURATIONS_PER_COMBO = 512;
+const MAX_CONFIGURATIONS_PER_COMBO = 4096;
 
 /**
  * Produces only offers/configurations that can fulfill at least one current
  * cart demand. It does not solve the cart: each `demandMatches` entry is a
  * possible fulfillment, which the later solver must allocate exactly once.
  */
-export function generateCartCandidates(menu, cart, index = buildReverseIndex(menu)) {
-  const errors = [...validateOptimizerMenu(menu), ...validateOptimizerCart(cart, menu)];
-  if (errors.length) throw new TypeError(`Cannot generate candidates: ${errors.join(" ")}`);
+export function generateCartCandidates(
+  menu,
+  cart,
+  index = buildReverseIndex(menu)
+) {
+  const errors = [
+    ...validateOptimizerMenu(menu),
+    ...validateOptimizerCart(cart, menu),
+  ];
+  if (errors.length)
+    throw new TypeError(`Cannot generate candidates: ${errors.join(" ")}`);
 
   const blockers = generationBlockers(menu, cart, index);
   if (blockers.length) return emptyResult(menu, cart, blockers);
 
-  const matchesByDemandId = new Map(cart.demands.map((demand) => [demand.id, eligiblePathsForDemand(index, demand)]));
+  const matchesByDemandId = new Map(
+    cart.demands.map((demand) => [
+      demand.id,
+      eligiblePathsForDemand(index, demand),
+    ])
+  );
   const candidates = [
     ...standaloneCandidates(menu, cart.demands, matchesByDemandId),
-    ...comboCandidates(menu, cart.demands, matchesByDemandId)
-  ].sort((left, right) => left.price.baseCents - right.price.baseCents || left.id.localeCompare(right.id));
+    ...comboCandidates(menu, cart.demands, matchesByDemandId),
+  ].sort(
+    (left, right) =>
+      sortablePrice(left.price) - sortablePrice(right.price) ||
+      left.id.localeCompare(right.id)
+  );
 
-  const coveredDemandIds = new Set(candidates.flatMap((candidate) => candidate.demandMatches.map((match) => match.demandId)));
+  const coveredDemandIds = new Set(
+    candidates.flatMap((candidate) =>
+      candidate.demandMatches.map((match) => match.demandId)
+    )
+  );
   return {
     schemaVersion: menu.schemaVersion,
     restaurant: menu.restaurant,
     status: "ready",
     blockers: [],
     candidates,
-    uncoveredDemandIds: cart.demands.filter((demand) => !coveredDemandIds.has(demand.id)).map((demand) => demand.id),
-    generationLimits: { maxConfigurationsPerCombo: MAX_CONFIGURATIONS_PER_COMBO }
+    uncoveredDemandIds: cart.demands
+      .filter((demand) => !coveredDemandIds.has(demand.id))
+      .map((demand) => demand.id),
+    generationLimits: {
+      maxConfigurationsPerCombo: MAX_CONFIGURATIONS_PER_COMBO,
+    },
   };
 }
 
@@ -44,13 +69,18 @@ function standaloneCandidates(menu, demands, matchesByDemandId) {
         kind: "standalone-offer",
         offerId: path.offerId,
         offerName: offer.name,
-        price: basePrice(offer, []),
+        price: candidatePrice(offer, [], []),
         selections: [],
         fulfillments: offer.fulfillment.fixedItems.map((item) => ({ ...item })),
-        demandMatches: []
+        demandMatches: [],
       };
-      addDemandMatch(candidate.demandMatches, demand, path.quantity);
-      candidate.price = basePrice(offer, candidate.demandMatches);
+      addDemandMatch(
+        candidate.demandMatches,
+        demand,
+        path.quantity,
+        pathKey(path)
+      );
+      candidate.price = candidatePrice(offer, candidate.demandMatches, []);
       candidates.set(path.offerId, candidate);
     }
   }
@@ -60,26 +90,39 @@ function standaloneCandidates(menu, demands, matchesByDemandId) {
 function comboCandidates(menu, demands, matchesByDemandId) {
   const result = [];
   for (const offer of Object.values(menu.offers)) {
-    if (offer.kind !== "combo" || offer.configurationStatus !== "verified") continue;
-    const pathsBySelection = relevantComboPaths(offer, demands, matchesByDemandId);
+    if (offer.kind !== "combo" || offer.configurationStatus !== "verified")
+      continue;
+    const pathsBySelection = relevantComboPaths(
+      offer,
+      demands,
+      matchesByDemandId
+    );
     if (!pathsBySelection.size) continue;
 
     const generated = generateConfigurations(offer, pathsBySelection);
     for (const configuration of generated.configurations) {
-      const matches = configuration.selections.flatMap((selection) => selection.demandMatches);
+      const matches = configuration.selections.flatMap(
+        (selection) => selection.demandMatches
+      );
       if (!matches.length) continue;
       result.push({
         id: `candidate:${offer.id}:${configuration.key}`,
         kind: "combo-configuration",
         offerId: offer.id,
         offerName: offer.name,
-        price: basePrice(offer, matches),
-        selections: configuration.selections.map(({ demandMatches, ...selection }) => selection),
+        price: candidatePrice(offer, matches, configuration.selections),
+        selections: configuration.selections.map(
+          ({ demandMatches, ...selection }) => selection
+        ),
         fulfillments: configuration.selections
           .filter((selection) => selection.quantity > 0)
-          .map((selection) => ({ itemId: selection.itemId, quantity: selection.quantity, slotId: selection.slotId })),
+          .map((selection) => ({
+            itemId: selection.itemId,
+            quantity: selection.quantity,
+            slotId: selection.slotId,
+          })),
         demandMatches: matches,
-        generationLimited: generated.limited
+        generationLimited: generated.limited,
       });
     }
   }
@@ -90,7 +133,8 @@ function relevantComboPaths(offer, demands, matchesByDemandId) {
   const paths = new Map();
   for (const demand of demands) {
     for (const path of matchesByDemandId.get(demand.id) || []) {
-      if (path.kind !== "combo-slot-choice" || path.offerId !== offer.id) continue;
+      if (path.kind !== "combo-slot-choice" || path.offerId !== offer.id)
+        continue;
       const key = `${path.slotId}\n${path.choiceSourceId}`;
       const entry = paths.get(key) || { path, demands: [] };
       entry.demands.push(demand);
@@ -119,8 +163,13 @@ function generateConfigurations(offer, pathsBySelection) {
       // A combo with only defaults has no relation to the cart and is omitted.
       if (selections.some((selection) => selection.demandMatches.length)) {
         configurations.push({
-          key: selections.map((selection) => `${selection.slotId}=${selection.choiceSourceId || "none"}`).join(";"),
-          selections
+          key: selections
+            .map(
+              (selection) =>
+                `${selection.slotId}=${selection.choiceSourceId || "none"}`
+            )
+            .join(";"),
+          selections,
         });
       }
       return;
@@ -145,38 +194,91 @@ function optionsForSlot(slot, pathsBySelection) {
       itemId: null,
       choiceSourceId: null,
       choiceName: null,
+      surchargeCents: 0,
       quantity: 0,
-      demandMatches: []
+      demandMatches: [],
     });
   }
 
   for (const choice of slot.choices || []) {
     const pathEntry = pathsBySelection.get(`${slot.id}\n${choice.sourceId}`);
-    const isDefault = choice.itemId === slot.defaultItemId;
-    if (!isDefault && !pathEntry) continue;
-    const path = pathEntry?.path;
-    if (path && !path.eligibility.eligible) continue;
-    if (!path && !eligibleDefaultChoice(choice)) continue;
-
-    const option = {
-      slotId: slot.id,
-      slotName: slot.name,
-      sourceGroupId: slot.sourceGroupId,
-      itemId: choice.itemId,
-      choiceSourceId: choice.sourceId,
-      choiceName: choice.name,
-      quantity,
-      demandMatches: (pathEntry?.demands || []).map((demand) => demandMatch(demand, quantity))
-    };
-    options.set(choice.sourceId, option);
+    if (!pathEntry || !pathEntry.path?.eligibility?.eligible) continue;
+    options.set(choice.sourceId, slotOption(slot, choice, quantity, pathEntry));
   }
+
+  const filler = selectFillerChoice(slot);
+  if (
+    filler &&
+    !options.has(filler.sourceId) &&
+    shouldIncludeFiller(options, filler)
+  ) {
+    options.set(filler.sourceId, slotOption(slot, filler, quantity, null));
+  }
+
   return [...options.values()];
+}
+
+function slotOption(slot, choice, quantity, pathEntry) {
+  const path = pathEntry?.path;
+  return {
+    slotId: slot.id,
+    slotName: slot.name,
+    sourceGroupId: slot.sourceGroupId,
+    itemId: choice.itemId,
+    choiceSourceId: choice.sourceId,
+    choiceName: choice.name,
+    surchargeCents: choice.surchargeCents,
+    quantity,
+    demandMatches: (pathEntry?.demands || []).map((demand) =>
+      demandMatch(demand, quantity, pathKey(path))
+    ),
+  };
+}
+
+function selectFillerChoice(slot) {
+  const eligible = (slot.choices || []).filter(eligibleDefaultChoice);
+  if (!eligible.length) return null;
+  eligible.sort((left, right) =>
+    compareFillerChoices(left, right, slot.defaultItemId)
+  );
+  return eligible[0];
+}
+
+function compareFillerChoices(left, right, defaultItemId) {
+  const leftPrice = Number.isInteger(left.surchargeCents)
+    ? left.surchargeCents
+    : Number.POSITIVE_INFINITY;
+  const rightPrice = Number.isInteger(right.surchargeCents)
+    ? right.surchargeCents
+    : Number.POSITIVE_INFINITY;
+  if (leftPrice !== rightPrice) return leftPrice - rightPrice;
+  const leftDefault = left.itemId === defaultItemId ? 0 : 1;
+  const rightDefault = right.itemId === defaultItemId ? 0 : 1;
+  return leftDefault - rightDefault;
+}
+
+function shouldIncludeFiller(options, filler) {
+  if (!options.size) return true;
+  if (!Number.isInteger(filler.surchargeCents)) return false;
+  for (const option of options.values()) {
+    if (
+      Number.isInteger(option.surchargeCents) &&
+      option.surchargeCents <= filler.surchargeCents
+    ) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function eligiblePathsForDemand(index, demand) {
   let paths = eligiblePathsForItem(index, demand.itemId);
   for (const modifier of demand.modifiers || []) {
-    const modifierKeys = new Set(modifierPathsUsableForObservedDemand(index, modifier.modifierId).map(pathKey));
+    const modifierKeys = new Set(
+      modifierPathsUsableForObservedDemand(index, modifier.modifierId).map(
+        pathKey
+      )
+    );
     paths = paths.filter((path) => modifierKeys.has(pathKey(path)));
   }
   return paths;
@@ -188,12 +290,20 @@ function modifierPathsUsableForObservedDemand(index, modifierId) {
     // this parent item at this store. Bundled configuration data often omits
     // modifier availability, so allow only that unknown state. Explicitly
     // unavailable modifiers and every other unavailable path remain excluded.
-    return path.eligibility.reasons.every((reason) => reason === "modifier-availability-unknown");
+    return path.eligibility.reasons.every(
+      (reason) => reason === "modifier-availability-unknown"
+    );
   });
 }
 
 function pathKey(path) {
-  return [path.kind, path.offerId, path.itemId, path.slotId || "", path.choiceSourceId || ""].join("\n");
+  return [
+    path.kind,
+    path.offerId,
+    path.itemId,
+    path.slotId || "",
+    path.choiceSourceId || "",
+  ].join("\n");
 }
 
 function eligibleDefaultChoice(choice) {
@@ -201,35 +311,82 @@ function eligibleDefaultChoice(choice) {
 }
 
 function configuredSlotQuantity(slot) {
-  return Number.isInteger(slot.minimumQuantity) && slot.minimumQuantity >= 0 ? slot.minimumQuantity : 1;
+  // Taco Bell commonly reports a selectable combo group as min=0/max=1 while
+  // still supplying one default item. Zero means the customer may omit the
+  // group; once a candidate selects an item for it, that item contributes one.
+  return Number.isInteger(slot.minimumQuantity) && slot.minimumQuantity > 0
+    ? slot.minimumQuantity
+    : 1;
 }
 
-function addDemandMatch(matches, demand, offeredQuantity) {
-  const match = demandMatch(demand, offeredQuantity);
-  if (!matches.some((entry) => entry.demandId === match.demandId && entry.quantity === match.quantity)) matches.push(match);
+function addDemandMatch(matches, demand, offeredQuantity, fulfillmentKey) {
+  const match = demandMatch(demand, offeredQuantity, fulfillmentKey);
+  if (
+    !matches.some(
+      (entry) =>
+        entry.demandId === match.demandId &&
+        entry.fulfillmentKey === match.fulfillmentKey
+    )
+  )
+    matches.push(match);
 }
 
-function demandMatch(demand, offeredQuantity) {
+function demandMatch(demand, offeredQuantity, fulfillmentKey) {
   return {
     demandId: demand.id,
     itemId: demand.itemId,
     quantity: Math.min(demand.quantity, offeredQuantity),
-    modifierIds: (demand.modifiers || []).map((modifier) => modifier.modifierId)
+    modifierIds: (demand.modifiers || []).map(
+      (modifier) => modifier.modifierId
+    ),
+    fulfillmentKey,
   };
 }
 
-function basePrice(offer, matches) {
-  const requiresModifierPricing = matches.some((match) => match.modifierIds.length > 0);
+function candidatePrice(offer, matches, selections) {
+  const requiresModifierPricing = matches.some(
+    (match) => match.modifierIds.length > 0
+  );
+  const selectionSurchargeCents = selections.reduce(
+    (total, selection) =>
+      Number.isInteger(total) && Number.isInteger(selection.surchargeCents)
+        ? total + selection.surchargeCents
+        : null,
+    0
+  );
+  const optimizationCents =
+    Number.isInteger(offer.priceCents) &&
+    Number.isInteger(selectionSurchargeCents)
+      ? offer.priceCents + selectionSurchargeCents
+      : null;
   return {
     baseCents: offer.priceCents,
-    status: requiresModifierPricing ? "modifier-adjustment-unmodeled" : "base-price-ready"
+    selectionSurchargeCents,
+    optimizationCents,
+    status:
+      optimizationCents == null
+        ? "selection-price-missing"
+        : requiresModifierPricing
+          ? "modifier-price-invariant"
+          : "price-ready",
   };
+}
+
+function sortablePrice(price) {
+  return Number.isInteger(price?.optimizationCents)
+    ? price.optimizationCents
+    : Number.POSITIVE_INFINITY;
 }
 
 function generationBlockers(menu, cart, index) {
-  if (cart.status !== "ready") return [...(cart.blockers || ["Cart is not ready for candidate generation."])];
-  if (index?.restaurant !== menu.restaurant) return ["Reverse index and menu restaurants do not match."];
-  if (index?.menuStoreId !== (menu.store?.id || null)) return ["Reverse index was built for a different store menu."];
+  if (cart.status !== "ready")
+    return [
+      ...(cart.blockers || ["Cart is not ready for candidate generation."]),
+    ];
+  if (index?.restaurant !== menu.restaurant)
+    return ["Reverse index and menu restaurants do not match."];
+  if (index?.menuStoreId !== (menu.store?.id || null))
+    return ["Reverse index was built for a different store menu."];
   return [];
 }
 
@@ -241,6 +398,8 @@ function emptyResult(menu, cart, blockers) {
     blockers,
     candidates: [],
     uncoveredDemandIds: (cart.demands || []).map((demand) => demand.id),
-    generationLimits: { maxConfigurationsPerCombo: MAX_CONFIGURATIONS_PER_COMBO }
+    generationLimits: {
+      maxConfigurationsPerCombo: MAX_CONFIGURATIONS_PER_COMBO,
+    },
   };
 }

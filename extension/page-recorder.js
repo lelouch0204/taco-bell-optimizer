@@ -8,8 +8,10 @@
   const CART_SNAPSHOT_EVENT = "__tb_cart_snapshot__";
   const MAX_CATALOG_BODY_BYTES = 1_500_000;
   const MAX_PRODUCT_DETAIL_BODY_BYTES = 5_000_000;
+  const MAX_PRODUCT_DETAIL_PARSE_BYTES = 15_000_000;
   const MAX_CART_DISCOVERY_BODY_BYTES = 250_000;
   let cartDiscoveryEnabled = false;
+  let activeCrawl = null;
 
   const SENSITIVE_KEY =
     /(?:auth|token|cookie|session|email|phone|address|payment|card|account|loyalty|password|firstName|lastName|fullName|deviceId|device_id|userAgent|user_agent|insert_id|ip|userId|customer)/i;
@@ -140,22 +142,163 @@
     return null;
   }
 
+  function compactProductDetailPayload(product) {
+    if (!product || typeof product !== "object") return product;
+    const compact = { code: product.code, name: product.name };
+    if (
+      product.customizationOptions &&
+      typeof product.customizationOptions === "object" &&
+      !Array.isArray(product.customizationOptions)
+    ) {
+      compact.customizationOptions = Object.fromEntries(
+        Object.entries(product.customizationOptions).map(
+          ([groupName, options]) => [
+            groupName,
+            Array.isArray(options)
+              ? options
+                  .filter((o) => o && typeof o === "object")
+                  .map((o) => ({
+                    code: o.code,
+                    name: o.name,
+                    ...(Array.isArray(o.variantOptions)
+                      ? {
+                          variantOptions: o.variantOptions
+                            .filter((v) => v && typeof v === "object")
+                            .map((v) => ({
+                              code: v.code,
+                              name: v.name,
+                              modifierType: v.modifierType,
+                              ...(v.priceData && typeof v.priceData === "object"
+                                ? { priceData: { value: v.priceData.value } }
+                                : {}),
+                              availableInStore: v.availableInStore,
+                            })),
+                        }
+                      : {}),
+                  }))
+              : options,
+          ]
+        )
+      );
+    }
+    if (Array.isArray(product.productGroups)) {
+      compact.productGroups = product.productGroups.map((g) =>
+        g && typeof g === "object"
+          ? {
+              groupID: g.groupID,
+              title: g.title,
+              minimumQuantity: g.minimumQuantity,
+              maximumQuantity: g.maximumQuantity,
+              ...(g.defaultBaseProduct &&
+              typeof g.defaultBaseProduct === "object"
+                ? {
+                    defaultBaseProduct: {
+                      code: g.defaultBaseProduct.code,
+                      name: g.defaultBaseProduct.name,
+                    },
+                  }
+                : {}),
+              ...(g.defaultVariantProduct &&
+              typeof g.defaultVariantProduct === "object"
+                ? {
+                    defaultVariantProduct: {
+                      code: g.defaultVariantProduct.code,
+                      name: g.defaultVariantProduct.name,
+                    },
+                  }
+                : {}),
+              swapList: Array.isArray(g.swapList)
+                ? g.swapList
+                    .filter((i) => i && typeof i === "object")
+                    .map((i) => ({
+                      code: i.code,
+                      name: i.name,
+                      ...(i.price && typeof i.price === "object"
+                        ? { price: { value: i.price.value } }
+                        : {}),
+                      isAvailableInStore: i.isAvailableInStore,
+                      purchasable: i.purchasable,
+                      isDisplayedOnStore: i.isDisplayedOnStore,
+                    }))
+                : g.swapList,
+            }
+          : g
+      );
+    }
+    return compact;
+  }
+
   function publish(url, method, body) {
-    const kind = captureKind(url);
+    let canonicalUrl;
+    try {
+      canonicalUrl = new URL(url, location.href).href;
+    } catch {
+      return;
+    }
+    const kind = captureKind(canonicalUrl);
     if (!kind || !body) return;
-    const maxBytes =
-      kind === "product-detail"
-        ? MAX_PRODUCT_DETAIL_BODY_BYTES
-        : MAX_CATALOG_BODY_BYTES;
-    if (body.length > maxBytes) {
+    if (kind === "catalog") {
+      if (body.length > MAX_CATALOG_BODY_BYTES) {
+        window.dispatchEvent(
+          new CustomEvent(EVENT, {
+            detail: {
+              url: canonicalUrl,
+              method,
+              kind,
+              bytes: body.length,
+              skippedReason: `Response exceeds the ${MAX_CATALOG_BODY_BYTES}-byte ${kind} capture limit.`,
+              capturedAt: new Date().toISOString(),
+            },
+          })
+        );
+        return;
+      }
       window.dispatchEvent(
         new CustomEvent(EVENT, {
           detail: {
-            url,
+            url: canonicalUrl,
+            method,
+            kind,
+            body,
+            rawBytes: body.length,
+            storeId: selectedStoreId(),
+            capturedAt: new Date().toISOString(),
+          },
+        })
+      );
+      return;
+    }
+    if (body.length > MAX_PRODUCT_DETAIL_PARSE_BYTES) {
+      window.dispatchEvent(
+        new CustomEvent(EVENT, {
+          detail: {
+            url: canonicalUrl,
             method,
             kind,
             bytes: body.length,
-            skippedReason: `Response exceeds the ${maxBytes}-byte ${kind} capture limit.`,
+            skippedReason: `Response exceeds the ${MAX_PRODUCT_DETAIL_PARSE_BYTES}-byte product-detail parse limit.`,
+            capturedAt: new Date().toISOString(),
+          },
+        })
+      );
+      return;
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(body);
+    } catch {
+      return;
+    }
+    const bridgedBody = JSON.stringify(compactProductDetailPayload(parsed));
+    if (bridgedBody.length > MAX_PRODUCT_DETAIL_BODY_BYTES) {
+      window.dispatchEvent(
+        new CustomEvent(EVENT, {
+          detail: {
+            url: canonicalUrl,
+            method,
+            kind,
+            bytes: body.length,
+            skippedReason: `Response exceeds the ${MAX_PRODUCT_DETAIL_BODY_BYTES}-byte ${kind} capture limit.`,
             capturedAt: new Date().toISOString(),
           },
         })
@@ -165,10 +308,11 @@
     window.dispatchEvent(
       new CustomEvent(EVENT, {
         detail: {
-          url,
+          url: canonicalUrl,
           method,
           kind,
-          body,
+          body: bridgedBody,
+          rawBytes: body.length,
           storeId: selectedStoreId(),
           capturedAt: new Date().toISOString(),
         },
@@ -330,11 +474,12 @@
     });
   }
 
-  async function publishCartSnapshot() {
+  async function publishCartSnapshot(requestId = null) {
     const cartStore = await cartStoreSnapshot();
     window.dispatchEvent(
       new CustomEvent(CART_SNAPSHOT_EVENT, {
         detail: {
+          requestId,
           source: "indexeddb:cart/cart",
           capturedAt: new Date().toISOString(),
           storeId: selectedStoreId(),
@@ -408,11 +553,13 @@
     }
   });
 
-  window.addEventListener(CART_READ_EVENT, () => {
-    publishCartSnapshot().catch((error) => {
+  window.addEventListener(CART_READ_EVENT, (event) => {
+    const requestId = event.detail?.requestId || null;
+    publishCartSnapshot(requestId).catch((error) => {
       window.dispatchEvent(
         new CustomEvent(CART_SNAPSHOT_EVENT, {
           detail: {
+            requestId,
             source: "indexeddb:cart/cart",
             capturedAt: new Date().toISOString(),
             storeId: selectedStoreId(),
@@ -428,7 +575,16 @@
   });
 
   window.addEventListener(CRAWL_EVENT, async (event) => {
+    const crawlId = event.detail?.crawlId || null;
+    const abortPrevious = event.detail?.abortPrevious === true;
     const codes = [...new Set(event.detail?.productCodes || [])];
+    const storeId = event.detail?.storeId || selectedStoreId() || "0000";
+    if (abortPrevious && activeCrawl) {
+      activeCrawl.aborted = true;
+      for (const controller of activeCrawl.controllers) controller.abort();
+    }
+    const crawlState = { aborted: false, controllers: new Set() };
+    activeCrawl = crawlState;
     const concurrency = 2;
     const requestTimeoutMs = 8_000;
     const total = codes.length;
@@ -436,52 +592,52 @@
     const report = (detail = {}) =>
       window.dispatchEvent(
         new CustomEvent(PROGRESS_EVENT, {
-          detail: { completed, total, ...detail },
+          detail: { crawlId, storeId, completed, total, ...detail },
         })
       );
     report({ phase: "started" });
     async function worker() {
-      while (codes.length) {
+      while (codes.length && !crawlState.aborted) {
         const code = codes.shift();
         const controller = new AbortController();
+        crawlState.controllers.add(controller);
         const timer = setTimeout(() => controller.abort(), requestTimeoutMs);
         report({ productCode: code, phase: "requesting" });
         let finalPhase;
+        const requestUrl = `/tacobellwebservices/v4/tacobell/products/${encodeURIComponent(code)}/${encodeURIComponent(storeId)}`;
         try {
-          const response = await window.fetch(
-            `/tacobellwebservices/v4/tacobell/products/${encodeURIComponent(code)}/0000`,
-            { signal: controller.signal }
-          );
+          const response = await originalFetch(requestUrl, {
+            signal: controller.signal,
+          });
           const contentType = response.headers.get("content-type") || "";
           if (contentType.includes("application/json")) {
-            // Do not mark this request as received until its body has been
-            // handed to the capture bridge.  The fetch observer above also
-            // sees this response, but it intentionally reads a clone in the
-            // background; that made crawl progress race ahead of persistence.
-            const body = await response.clone().text();
-            publish(
-              response.url ||
-                `/tacobellwebservices/v4/tacobell/products/${encodeURIComponent(code)}/0000`,
-              "GET",
-              body
-            );
+            const body = await response.text();
+            publish(response.url || requestUrl, "GET", body);
             finalPhase = "json-response-received";
           } else {
             finalPhase = "non-json-response";
           }
-          report({
-            productCode: code,
-            phase: finalPhase,
-            responseStatus: response.status,
-            contentType,
-          });
+          if (!crawlState.aborted) {
+            report({
+              productCode: code,
+              phase: finalPhase,
+              responseStatus: response.status,
+              contentType,
+            });
+          }
           finalPhase = null;
         } catch (error) {
-          finalPhase =
-            error?.name === "AbortError" ? "timed-out" : "request-failed";
+          if (crawlState.aborted) {
+            finalPhase = null;
+          } else {
+            finalPhase =
+              error?.name === "AbortError" ? "timed-out" : "request-failed";
+          }
         } finally {
           clearTimeout(timer);
+          crawlState.controllers.delete(controller);
         }
+        if (crawlState.aborted) return;
         completed += 1;
         if (finalPhase) report({ productCode: code, phase: finalPhase });
       }
@@ -489,6 +645,9 @@
     await Promise.all(
       Array.from({ length: Math.min(concurrency, codes.length) }, worker)
     );
-    report({ phase: "requests-finished" });
+    if (!crawlState.aborted) {
+      report({ phase: "requests-finished" });
+    }
+    if (activeCrawl === crawlState) activeCrawl = null;
   });
 })();

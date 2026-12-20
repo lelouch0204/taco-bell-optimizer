@@ -14,8 +14,12 @@ export const tacoBellAdapter = Object.freeze({
   restaurant: RESTAURANT,
   normalizeMenu: normalizeTacoBellMenu,
   normalizeCart: normalizeTacoBellCart,
-  createInput(menuSnapshot, cartSnapshot, comboRules) {
-    const menu = normalizeTacoBellMenu(menuSnapshot, comboRules);
+  createInput(menuSnapshot, cartSnapshot, comboRules, liveComboPricing = {}) {
+    const menu = normalizeTacoBellMenu(
+      menuSnapshot,
+      comboRules,
+      liveComboPricing
+    );
     const cart = normalizeTacoBellCart(cartSnapshot, menu);
     return createOptimizerInput(menu, cart);
   },
@@ -23,7 +27,8 @@ export const tacoBellAdapter = Object.freeze({
 
 export function normalizeTacoBellMenu(
   menuSnapshot,
-  comboRules = { combos: {} }
+  comboRules = { combos: {} },
+  liveComboPricing = {}
 ) {
   if (!Array.isArray(menuSnapshot?.products))
     throw new TypeError("Taco Bell menu snapshot has no products array.");
@@ -32,6 +37,16 @@ export function normalizeTacoBellMenu(
   const productsByCode = new Map(
     menuSnapshot.products.map((product) => [String(product.code), product])
   );
+  // Bundled combo rules contain stable item identities, but deliberately omit
+  // store-specific availability. Fill that part from this store's catalog.
+  // Taco Bell occasionally uses a `Main` suffix in a rule but not the catalog
+  // (or vice versa), hence the adapter-local equivalence check.
+  const productForCode = (code) =>
+    productsByCode.get(String(code)) ||
+    menuSnapshot.products.find((product) =>
+      tacoBellCodesMatch(product.code, code)
+    ) ||
+    null;
   const combosByCode = new Set(
     (menuSnapshot.combos || []).map((combo) => String(combo.code))
   );
@@ -72,10 +87,21 @@ export function normalizeTacoBellMenu(
       continue;
     }
 
-    const rule = comboRuleFor(product, menuSnapshot, comboRules);
+    const pricing =
+      liveComboPricing[sourceId] || liveDetailPricing(product, menuSnapshot);
+    const rule = comboRuleFor(product, menuSnapshot, comboRules, pricing);
     const slots =
       rule?.slots?.map((slot, position) =>
-        normalizeComboSlot(slot, position, itemFor)
+        normalizeComboSlot(
+          slot,
+          position,
+          itemFor,
+          productForCode,
+          pricing ? "live" : "static",
+          rule?.selectionMode || null,
+          product.availableInStore === true,
+          product.purchasable === true
+        )
       ) || [];
     offers[id] = {
       id,
@@ -86,6 +112,7 @@ export function normalizeTacoBellMenu(
       available: product.availableInStore === true,
       purchasable: product.purchasable === true,
       configurationStatus: rule ? "verified" : "unverified",
+      pricingStatus: pricing ? "live" : "incomplete",
       selectionMode: rule?.selectionMode || null,
       fulfillment: { fixedItems: [], slots },
     };
@@ -181,8 +208,10 @@ function ensureItem(items, product, sourceCode, fallback, menuSnapshot) {
 }
 
 function modifierCapabilities(product, sourceId, menuSnapshot) {
+  const detailKey = String(product?.code ?? sourceId);
   const detail =
-    menuSnapshot.productDetails?.[String(product?.code ?? sourceId)];
+    menuSnapshot.productDetails?.[detailKey] ||
+    menuSnapshot.productDetails?.[String(sourceId).replace(/Main$/, "")];
   const capabilities = [];
   for (const group of detail?.optionGroups || []) {
     for (const option of group.options || []) {
@@ -215,7 +244,25 @@ function modifierCapabilities(product, sourceId, menuSnapshot) {
   return capabilities;
 }
 
-function comboRuleFor(product, menuSnapshot, comboRules) {
+function liveDetailPricing(product, menuSnapshot) {
+  const storeId = menuSnapshot?.store?.id || null;
+  if (!storeId) return null;
+  const detail = menuSnapshot.productDetails?.[String(product.code)];
+  if (
+    detail?.source === "live" &&
+    detail.storeId === storeId &&
+    detail.comboRule
+  ) {
+    return {
+      storeId,
+      rule: detail.comboRule,
+    };
+  }
+  return null;
+}
+
+function comboRuleFor(product, menuSnapshot, comboRules, pricing) {
+  if (pricing?.rule) return pricing.rule;
   const liveRule =
     menuSnapshot.productDetails?.[String(product.code)]?.comboRule;
   if (liveRule) return liveRule;
@@ -244,7 +291,16 @@ function comboRuleFor(product, menuSnapshot, comboRules) {
   return null;
 }
 
-function normalizeComboSlot(slot, position, itemFor) {
+function normalizeComboSlot(
+  slot,
+  position,
+  itemFor,
+  productForCode,
+  pricingSource,
+  selectionMode,
+  parentAvailable,
+  parentPurchasable
+) {
   const rawChoices =
     Array.isArray(slot.allowedItems) && slot.allowedItems.length
       ? slot.allowedItems
@@ -253,12 +309,39 @@ function normalizeComboSlot(slot, position, itemFor) {
     slot.defaultProductCode == null ? null : String(slot.defaultProductCode);
   const choices = rawChoices
     .filter((choice) => choice?.code != null)
-    .map((choice) => normalizeSlotChoice(choice, itemFor));
+    .map((choice) =>
+      normalizeSlotChoice(
+        choice,
+        itemFor,
+        productForCode,
+        pricingSource,
+        tacoBellCodesMatch(choice.code, defaultCode),
+        selectionMode,
+        parentAvailable,
+        parentPurchasable
+      )
+    );
   if (
     defaultCode &&
-    !choices.some((choice) => tacoBellCodesMatch(choice.sourceId, defaultCode))
+    !choices.some((choice) =>
+      tacoBellCodesMatch(choice.sourceId, defaultCode)
+    ) &&
+    (!choices.length ||
+      selectionMode === "fixed" ||
+      Boolean(productForCode(defaultCode)))
   ) {
-    choices.push(normalizeSlotChoice({ code: defaultCode }, itemFor));
+    choices.push(
+      normalizeSlotChoice(
+        { code: defaultCode },
+        itemFor,
+        productForCode,
+        pricingSource,
+        true,
+        selectionMode,
+        parentAvailable,
+        parentPurchasable
+      )
+    );
   }
   return {
     id: `${slot.groupId ?? "slot"}:${slot.position ?? position}`,
@@ -272,25 +355,42 @@ function normalizeComboSlot(slot, position, itemFor) {
   };
 }
 
-function normalizeSlotChoice(choice, itemFor) {
+function normalizeSlotChoice(
+  choice,
+  itemFor,
+  productForCode,
+  pricingSource,
+  isInsertedDefault,
+  selectionMode,
+  parentAvailable,
+  parentPurchasable
+) {
   const sourceId = String(choice.code);
+  const catalogProduct = productForCode(sourceId);
+  const fixedFallback =
+    selectionMode === "fixed" &&
+    choice.availableInStore == null &&
+    !catalogProduct;
   return {
     itemId: itemFor(sourceId, { name: stringOrNull(choice.name) }),
     sourceId,
-    name: stringOrNull(choice.name),
-    available:
-      choice.availableInStore === true
-        ? true
-        : choice.availableInStore === false
-          ? false
-          : null,
-    purchasable:
-      choice.purchasable === true
-        ? true
-        : choice.purchasable === false
-          ? false
-          : null,
-    priceCents: integerOrNull(choice.priceCents),
+    name: stringOrNull(choice.name) || catalogProduct?.name || null,
+    // Detail payload fields win when present. A reviewed static rule has no
+    // such fields, in which case the current catalog is the authoritative
+    // availability/purchasability overlay.
+    available: fixedFallback
+      ? parentAvailable
+      : booleanOrNull(choice.availableInStore, catalogProduct?.availableInStore),
+    purchasable: fixedFallback
+      ? parentPurchasable
+      : booleanOrNull(choice.purchasable, catalogProduct?.purchasable),
+    // A combo detail response represents an included choice with an omitted
+    // price. Static rules cannot make that claim for non-default swaps.
+    surchargeCents: Number.isInteger(choice.priceCents)
+      ? choice.priceCents
+      : pricingSource === "live" || isInsertedDefault
+        ? 0
+        : null,
   };
 }
 
@@ -363,7 +463,9 @@ function comboSlot(comboOffer, groupCode, productCode, path) {
     (slot) => slot.sourceGroupId === String(groupCode)
   );
   const compatible = candidates.filter((slot) =>
-    slot.choices.some((choice) => tacoBellCodesMatch(choice.sourceId, productCode))
+    slot.choices.some((choice) =>
+      tacoBellCodesMatch(choice.sourceId, productCode)
+    )
   );
   // A group can occur multiple times (party packs). The cart's position is not
   // always enough to identify which duplicate slot it occupied, so retain a
@@ -443,6 +545,7 @@ function normalizeDemandModifiers(
         name: capability.name,
         optionGroup: capability.optionGroup,
         modifierType: capability.modifierType,
+        unitPriceCents: capability.priceCents,
         quantity: multiplyQuantity(parentQuantity, modifier.quantity),
       };
     })
@@ -453,13 +556,21 @@ function normalizeDemandModifiers(
 // identity in observed catalog, detail, and cart payloads. This verified rule
 // belongs in the Taco Bell adapter, never in the restaurant-neutral schema.
 function tacoBellCodesMatch(left, right) {
-  return left != null && right != null && String(left).replace(/Main$/, "") === String(right).replace(/Main$/, "");
+  return (
+    left != null &&
+    right != null &&
+    String(left).replace(/Main$/, "") === String(right).replace(/Main$/, "")
+  );
 }
 
 function itemForCartCode(menu, sourceId) {
   const direct = menu.items[itemId(RESTAURANT, sourceId)];
   if (direct) return direct;
-  return Object.values(menu.items).find((item) => tacoBellCodesMatch(item.sourceId, sourceId)) || null;
+  return (
+    Object.values(menu.items).find((item) =>
+      tacoBellCodesMatch(item.sourceId, sourceId)
+    ) || null
+  );
 }
 
 function integerOrNull(value) {
@@ -477,4 +588,10 @@ function multiplyQuantity(left, right) {
 
 function stringOrNull(value) {
   return typeof value === "string" && value ? value : null;
+}
+
+function booleanOrNull(primary, fallback) {
+  if (primary === true || primary === false) return primary;
+  if (fallback === true || fallback === false) return fallback;
+  return null;
 }

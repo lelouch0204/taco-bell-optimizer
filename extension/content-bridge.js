@@ -38,7 +38,12 @@ chrome.runtime.onMessage.addListener((message) => {
   if (message.type === "crawl-configurations") {
     window.dispatchEvent(
       new CustomEvent(CRAWL_EVENT, {
-        detail: { productCodes: message.productCodes },
+        detail: {
+          crawlId: message.crawlId || null,
+          productCodes: message.productCodes,
+          storeId: message.storeId || null,
+          abortPrevious: message.abortPrevious === true,
+        },
       })
     );
   }
@@ -50,6 +55,10 @@ chrome.runtime.onMessage.addListener((message) => {
     );
   }
   if (message.type === "read-cart") {
-    window.dispatchEvent(new CustomEvent(CART_READ_EVENT));
+    window.dispatchEvent(
+      new CustomEvent(CART_READ_EVENT, {
+        detail: { requestId: message.requestId || null },
+      })
+    );
   }
 });
