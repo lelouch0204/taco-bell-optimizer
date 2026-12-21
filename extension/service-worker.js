@@ -1,6 +1,7 @@
 import { tacoBellAdapter } from "./optimizer/taco-bell-adapter.js";
 import { generateCartCandidates } from "./optimizer/candidate-generator.js";
 import { solveCartCandidates } from "./optimizer/solver.js";
+import { buildTacoBellCartRecords } from "./optimizer/taco-bell-cart-builder.js";
 
 const KEY = "menuCapture";
 const MENU_SNAPSHOT_KEY = "fullMenuSnapshot";
@@ -12,8 +13,11 @@ const CRAWL_STATUS_KEY = "crawlStatus";
 const CART_DISCOVERY_KEY = "cartDiscovery";
 const CART_CAPTURE_KEY = "cartCapture";
 const CART_SNAPSHOT_KEY = "cartSnapshot";
+const CART_BACKUP_KEY = "cartBackup";
 const COMBO_RULES_URL = "data/combo-rules.json";
 const MENU_TEMPLATE_URL = "data/menu-template.json";
+const EXCLUDED_CART_PATH =
+  /(?:checkout|payment|account|profile|login|auth|loyalty)/i;
 
 /**
  * ComboRule.selectionMode is either:
@@ -30,7 +34,9 @@ let cartDiscoveryWrite = Promise.resolve();
 let activeCrawl = null;
 let crawlSequence = 0;
 let cartReadSequence = 0;
+let cartWriteSequence = 0;
 const pendingCartReads = new Map();
+const pendingCartWrites = new Map();
 
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
 
@@ -85,6 +91,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === "get-optimizer-solution") {
     return respondAsync(getOptimizerSolution(), sendResponse);
   }
+  if (message.type === "apply-optimizer-solution") {
+    return respondAsync(applyOptimizerSolution(), sendResponse);
+  }
+  if (message.type === "restore-cart-backup") {
+    return respondAsync(restoreCartBackup(), sendResponse);
+  }
+  if (message.type === "cart-write-result") {
+    const resolveWaiter =
+      message.result?.requestId &&
+      pendingCartWrites.get(message.result.requestId);
+    if (resolveWaiter) resolveWaiter(message.result);
+  }
   if (message.type === "clear-capture") {
     return respondAsync(
       Promise.all([
@@ -99,6 +117,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           OPTIMIZER_PRICE_PREPARATION_KEY,
           CART_CAPTURE_KEY,
           CART_SNAPSHOT_KEY,
+          CART_BACKUP_KEY,
         ]),
       ]).then(() => ({ ok: true })),
       sendResponse
@@ -648,11 +667,23 @@ function baseProductCode(code) {
 
 function productDetailForCode(menuSnapshot, code) {
   if (code == null || !menuSnapshot?.productDetails) return null;
-  return (
-    menuSnapshot.productDetails[String(code)] ||
-    menuSnapshot.productDetails[baseProductCode(code)] ||
-    null
+  const key = String(code);
+  const direct =
+    menuSnapshot.productDetails[key] ||
+    menuSnapshot.productDetails[baseProductCode(key)];
+  if (direct) return direct;
+  const product = menuSnapshot.products?.find(
+    (entry) => String(entry.code) === key
   );
+  if (product?.parentCode != null) {
+    const parentKey = String(product.parentCode);
+    return (
+      menuSnapshot.productDetails[parentKey] ||
+      menuSnapshot.productDetails[baseProductCode(parentKey)] ||
+      null
+    );
+  }
+  return null;
 }
 
 async function saveSkippedCapture(capture) {
@@ -724,6 +755,7 @@ async function getCaptureForPanel() {
       SESSION_COMBO_RULE_ATTEMPTS_KEY,
       CART_CAPTURE_KEY,
       CART_SNAPSHOT_KEY,
+      CART_BACKUP_KEY,
     ]),
     getComboRules(),
   ]);
@@ -757,6 +789,7 @@ async function getCaptureForPanel() {
     cartDiscovery: data[CART_DISCOVERY_KEY] || emptyCartDiscovery(),
     cartCapture: sessionData[CART_CAPTURE_KEY] || null,
     cartSnapshot: sessionData[CART_SNAPSHOT_KEY] || null,
+    hasCartBackup: Boolean(sessionData[CART_BACKUP_KEY]?.records?.length),
   };
 }
 
@@ -875,7 +908,7 @@ async function getOptimizerSolution() {
   const attempts = freshSession[SESSION_COMBO_RULE_ATTEMPTS_KEY] || {};
   const onDemandCodes = new Set();
 
-  for (const code of collectModifiedCartCodes(rawCart?.records)) {
+  for (const code of collectModifiedCartCodes(rawCart?.records, menuSnapshot)) {
     const detail = productDetailForCode(menuSnapshot, code);
     if (!(detail?.source === "live" && detail?.storeId === activeStoreId)) {
       onDemandCodes.add(code);
@@ -963,17 +996,142 @@ async function getOptimizerSolution() {
   };
 }
 
-function collectModifiedCartCodes(records, result = new Set()) {
+function collectModifiedCartCodes(
+  records,
+  menuSnapshot = null,
+  result = new Set()
+) {
   for (const node of Array.isArray(records) ? records : []) {
     if (Array.isArray(node?.modifiers) && node.modifiers.length > 0) {
-      const code = baseProductCode(cartProductCode(node));
+      const rawCode = cartProductCode(node);
+      const product =
+        rawCode &&
+        menuSnapshot?.products?.find(
+          (entry) => String(entry.code) === String(rawCode)
+        );
+      const code = baseProductCode(product?.parentCode || rawCode);
       if (code) result.add(code);
     }
     if (Array.isArray(node?.items) && node.items.length > 0) {
-      collectModifiedCartCodes(node.items, result);
+      collectModifiedCartCodes(node.items, menuSnapshot, result);
     }
   }
   return result;
+}
+
+async function writeCartRecordsToTab(records, timeoutMs = 6_000) {
+  const tab = await tacoBellTab();
+  if (!tab?.id || !/^https:\/\/.*\.tacobell\.com\//.test(tab.url || "")) {
+    return {
+      ok: false,
+      error: "Open Taco Bell's ordering site, then try again.",
+    };
+  }
+  try {
+    if (EXCLUDED_CART_PATH.test(new URL(tab.url).pathname)) {
+      return {
+        ok: false,
+        error: "Leave checkout/account pages before updating the cart.",
+      };
+    }
+  } catch {
+    return {
+      ok: false,
+      error: "Could not inspect the active Taco Bell tab URL.",
+    };
+  }
+  const requestId = `cart-write-${++cartWriteSequence}-${Date.now()}`;
+  const wait = new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      pendingCartWrites.delete(requestId);
+      resolve({
+        ok: false,
+        error:
+          "Timed out updating the Taco Bell cart. Refresh the tab and try again.",
+      });
+    }, timeoutMs);
+    pendingCartWrites.set(requestId, (result) => {
+      clearTimeout(timer);
+      pendingCartWrites.delete(requestId);
+      resolve(result);
+    });
+  });
+  try {
+    await chrome.tabs.sendMessage(tab.id, {
+      type: "write-cart",
+      requestId,
+      records,
+    });
+  } catch {
+    const resolve = pendingCartWrites.get(requestId);
+    if (resolve) {
+      resolve({
+        ok: false,
+        error: "Refresh the Taco Bell tab and try again.",
+      });
+    }
+  }
+  const result = await wait;
+  return { ...result, tabId: tab.id };
+}
+
+async function applyOptimizerSolution() {
+  const result = await getOptimizerSolution();
+  if (!result.ok || result.solution?.status !== "optimal") {
+    return {
+      ok: false,
+      error: result.error || "Optimization is not ready.",
+      solution: result.solution || null,
+    };
+  }
+  const [input, sessionData] = await Promise.all([
+    getOptimizerInput(),
+    chrome.storage.session.get(CART_CAPTURE_KEY),
+  ]);
+  if (!input.ok) {
+    return { ok: false, error: input.error || "Optimizer input is not ready." };
+  }
+  const rawCart = sessionData[CART_CAPTURE_KEY] || null;
+  const records = await buildTacoBellCartRecords({
+    menu: input.menu,
+    cart: result.cart,
+    solution: result.solution,
+    rawCartRecords: rawCart?.records || [],
+  });
+  const writeResult = await writeCartRecordsToTab(records);
+  if (!writeResult.ok) return writeResult;
+  await chrome.storage.session.set({
+    [CART_BACKUP_KEY]: {
+      backedUpAt: new Date().toISOString(),
+      storeId: input.menu.store?.id || null,
+      records: writeResult.previousRecords || [],
+    },
+  });
+  await chrome.tabs.reload(writeResult.tabId);
+  return {
+    ok: true,
+    writtenCount: records.length,
+    solution: result.solution,
+  };
+}
+
+async function restoreCartBackup() {
+  const sessionData = await chrome.storage.session.get(CART_BACKUP_KEY);
+  const backup = sessionData[CART_BACKUP_KEY];
+  if (!backup || !Array.isArray(backup.records)) {
+    return {
+      ok: false,
+      error: "No previous cart backup is saved in this session.",
+    };
+  }
+  const writeResult = await writeCartRecordsToTab(backup.records);
+  if (!writeResult.ok) return writeResult;
+  await chrome.storage.session.remove(CART_BACKUP_KEY);
+  await chrome.tabs.reload(writeResult.tabId);
+  return {
+    ok: true,
+    restoredCount: backup.records.length,
+  };
 }
 
 function liveComboPricingForMenu(menuSnapshot, overlays) {
@@ -1907,6 +2065,22 @@ async function normalizeMenu(menu, capture, storeId) {
           product.code,
           normalizeProduct(product, templateProducts.get(product.code))
         );
+      if (Array.isArray(product.variantOptions)) {
+        for (const variant of product.variantOptions) {
+          if (variant?.code == null) continue;
+          const variantCode = String(variant.code);
+          if (!productsByCode.has(variantCode)) {
+            productsByCode.set(
+              variantCode,
+              normalizeProductVariant(
+                product,
+                variant,
+                templateProducts.get(variantCode)
+              )
+            );
+          }
+        }
+      }
       return product.code;
     });
     return { code: category.code, name: category.name, productCodes };
@@ -2132,17 +2306,50 @@ function normalizeComboRule(product) {
     slots: (product.productGroups || []).map((group, position) => {
       const allowedItems = (group.swapList || [])
         .filter((item) => item && typeof item === "object")
-        .map((item) => ({
-          code: item.code,
-          name: item.name,
-          priceCents:
-            item.price?.value == null
-              ? null
-              : Math.round(item.price.value * 100),
-          availableInStore: item.isAvailableInStore === true,
-          purchasable: item.purchasable === true,
-          displayedOnStore: item.isDisplayedOnStore === true,
-        }));
+        .flatMap((item) => {
+          if (
+            Array.isArray(item.variantOptions) &&
+            item.variantOptions.length > 0
+          ) {
+            return item.variantOptions
+              .filter((variant) => variant && typeof variant === "object")
+              .map((variant) => ({
+                code: String(variant.code),
+                parentCode: item.code == null ? null : String(item.code),
+                name: variant.name || item.name,
+                drinkSize: variant.drinkSize || null,
+                groupDefaultItem: variant.groupDefaultItem === true,
+                priceCents:
+                  variant.priceData?.value != null
+                    ? Math.round(variant.priceData.value * 100)
+                    : item.price?.value != null
+                      ? Math.round(item.price.value * 100)
+                      : null,
+                availableInStore:
+                  variant.availableInStore != null
+                    ? variant.availableInStore === true
+                    : item.isAvailableInStore === true,
+                purchasable:
+                  variant.purchasable != null
+                    ? variant.purchasable === true
+                    : item.purchasable === true,
+                displayedOnStore: item.isDisplayedOnStore === true,
+              }));
+          }
+          return [
+            {
+              code: item.code,
+              name: item.name,
+              priceCents:
+                item.price?.value == null
+                  ? null
+                  : Math.round(item.price.value * 100),
+              availableInStore: item.isAvailableInStore === true,
+              purchasable: item.purchasable === true,
+              displayedOnStore: item.isDisplayedOnStore === true,
+            },
+          ];
+        });
       return {
         slotKey: group.title || `slot-${position + 1}`,
         groupId: group.groupID == null ? null : String(group.groupID),
@@ -2157,6 +2364,37 @@ function normalizeComboRule(product) {
         allowedItems,
       };
     }),
+  };
+}
+
+function normalizeProductVariant(product, variant, templateVariant) {
+  return {
+    code: String(variant.code),
+    parentCode: String(product.code),
+    name: templateVariant?.name || variant.name || product.name,
+    observedName: null,
+    templateMatched: Boolean(templateVariant),
+    itemType: product.itemType,
+    productType: product.productType,
+    preconfigured: false,
+    priceCents:
+      variant.priceData?.value != null
+        ? Math.round(variant.priceData.value * 100)
+        : product.price?.value != null
+          ? Math.round(product.price.value * 100)
+          : null,
+    purchasable:
+      variant.purchasable != null
+        ? variant.purchasable === true
+        : product.purchasable === true,
+    availableInStore:
+      variant.availableInStore != null
+        ? variant.availableInStore === true
+        : product.isAvailableInStore === true,
+    displayedOnStore: product.isDisplayedOnStore === true,
+    modifiable: product.modifiable === true,
+    categories: (product.categories || []).map((category) => category.code),
+    comboGroups: [],
   };
 }
 

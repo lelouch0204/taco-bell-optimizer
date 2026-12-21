@@ -254,7 +254,10 @@ function compareFillerChoices(left, right, defaultItemId) {
   if (leftPrice !== rightPrice) return leftPrice - rightPrice;
   const leftDefault = left.itemId === defaultItemId ? 0 : 1;
   const rightDefault = right.itemId === defaultItemId ? 0 : 1;
-  return leftDefault - rightDefault;
+  if (leftDefault !== rightDefault) return leftDefault - rightDefault;
+  const leftGroupDefault = left.isGroupDefault === true ? 0 : 1;
+  const rightGroupDefault = right.isGroupDefault === true ? 0 : 1;
+  return leftGroupDefault - rightGroupDefault;
 }
 
 function shouldIncludeFiller(options, filler) {
@@ -336,6 +339,7 @@ function demandMatch(demand, offeredQuantity, fulfillmentKey) {
     demandId: demand.id,
     itemId: demand.itemId,
     quantity: Math.min(demand.quantity, offeredQuantity),
+    offeredQuantity,
     modifierIds: (demand.modifiers || []).map(
       (modifier) => modifier.modifierId
     ),
@@ -347,13 +351,15 @@ function candidatePrice(offer, matches, selections) {
   const requiresModifierPricing = matches.some(
     (match) => match.modifierIds.length > 0
   );
-  const selectionSurchargeCents = selections.reduce(
-    (total, selection) =>
-      Number.isInteger(total) && Number.isInteger(selection.surchargeCents)
-        ? total + selection.surchargeCents
-        : null,
-    0
-  );
+  const selectionSurchargeCents = selections.reduce((total, selection) => {
+    const unitCount = Number.isInteger(selection.quantity)
+      ? selection.quantity
+      : 1;
+    if (unitCount === 0) return total;
+    return Number.isInteger(total) && Number.isInteger(selection.surchargeCents)
+      ? total + selection.surchargeCents * unitCount
+      : null;
+  }, 0);
   const optimizationCents =
     Number.isInteger(offer.priceCents) &&
     Number.isInteger(selectionSurchargeCents)

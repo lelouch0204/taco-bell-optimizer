@@ -13,7 +13,9 @@ async function refresh() {
     configurationCoverage,
     cartDiscovery,
     cartSnapshot,
+    hasCartBackup,
   } = await getCapture();
+  $("restore-cart").hidden = !hasCartBackup;
   const bytes = captureSummary?.totalBytes ?? 0;
   $("count").textContent = menuSnapshot
     ? `${menuSnapshot.completeness.uniqueProductCount} products in ${menuSnapshot.completeness.categoryCount} categories`
@@ -76,6 +78,7 @@ function showOptimization(result) {
   const items = $("optimizer-results");
   items.replaceChildren();
   if (!result?.ok || result.solution?.status !== "optimal") {
+    $("apply-cart").hidden = true;
     summary.textContent = result?.error
       ? `Optimization blocked: ${result.error}`
       : "Optimization not ready";
@@ -87,6 +90,7 @@ function showOptimization(result) {
     return;
   }
   const solution = result.solution;
+  $("apply-cart").hidden = false;
   summary.textContent = Number.isInteger(solution.estimatedTotalCents)
     ? `Optimal plan: ${money(solution.estimatedTotalCents)}${solution.modifierCents > 0 ? ` (includes ${money(solution.modifierCents)} in customizations)` : ""}`
     : `Optimal plan: ${money(solution.optimizationCents)} + customizations`;
@@ -122,6 +126,7 @@ $("refresh").addEventListener("click", refresh);
 $("optimize-cart").addEventListener("click", async () => {
   const button = $("optimize-cart");
   button.disabled = true;
+  $("apply-cart").hidden = true;
   $("optimizer-summary").textContent =
     "Reading cart and verifying live store prices…";
   $("optimizer-results").replaceChildren();
@@ -132,6 +137,50 @@ $("optimize-cart").addEventListener("click", async () => {
     showOptimization(result);
   } finally {
     button.disabled = false;
+  }
+});
+$("apply-cart").addEventListener("click", async () => {
+  const optimizeButton = $("optimize-cart");
+  const applyButton = $("apply-cart");
+  const restoreButton = $("restore-cart");
+  optimizeButton.disabled = true;
+  applyButton.disabled = true;
+  restoreButton.disabled = true;
+  $("status").textContent = "Applying optimal plan to Taco Bell cart…";
+  try {
+    const result = await chrome.runtime.sendMessage({
+      type: "apply-optimizer-solution",
+    });
+    $("status").textContent = result?.ok
+      ? "Applied optimal plan and reloaded Taco Bell."
+      : result?.error || "Could not apply optimal plan.";
+    if (result?.ok) restoreButton.hidden = false;
+  } finally {
+    optimizeButton.disabled = false;
+    applyButton.disabled = false;
+    restoreButton.disabled = false;
+  }
+});
+$("restore-cart").addEventListener("click", async () => {
+  const optimizeButton = $("optimize-cart");
+  const applyButton = $("apply-cart");
+  const restoreButton = $("restore-cart");
+  optimizeButton.disabled = true;
+  applyButton.disabled = true;
+  restoreButton.disabled = true;
+  $("status").textContent = "Restoring previous Taco Bell cart…";
+  try {
+    const result = await chrome.runtime.sendMessage({
+      type: "restore-cart-backup",
+    });
+    $("status").textContent = result?.ok
+      ? "Restored previous cart and reloaded Taco Bell."
+      : result?.error || "Could not restore previous cart.";
+    if (result?.ok) restoreButton.hidden = true;
+  } finally {
+    optimizeButton.disabled = false;
+    applyButton.disabled = false;
+    restoreButton.disabled = false;
   }
 });
 $("capture-config").addEventListener("click", async () => {

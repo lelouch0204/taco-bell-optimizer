@@ -6,6 +6,8 @@
   const CART_DISCOVERY_EVENT = "__tb_cart_discovery_capture__";
   const CART_READ_EVENT = "__tb_cart_read__";
   const CART_SNAPSHOT_EVENT = "__tb_cart_snapshot__";
+  const CART_WRITE_EVENT = "__tb_cart_write__";
+  const CART_WRITE_RESULT_EVENT = "__tb_cart_write_result__";
   const MAX_CATALOG_BODY_BYTES = 1_500_000;
   const MAX_PRODUCT_DETAIL_BODY_BYTES = 5_000_000;
   const MAX_PRODUCT_DETAIL_PARSE_BYTES = 15_000_000;
@@ -213,12 +215,31 @@
                     .map((i) => ({
                       code: i.code,
                       name: i.name,
+                      isFountain: i.isFountain,
                       ...(i.price && typeof i.price === "object"
                         ? { price: { value: i.price.value } }
                         : {}),
                       isAvailableInStore: i.isAvailableInStore,
                       purchasable: i.purchasable,
                       isDisplayedOnStore: i.isDisplayedOnStore,
+                      ...(Array.isArray(i.variantOptions)
+                        ? {
+                            variantOptions: i.variantOptions
+                              .filter((v) => v && typeof v === "object")
+                              .map((v) => ({
+                                code: v.code,
+                                name: v.name,
+                                drinkSize: v.drinkSize,
+                                groupDefaultItem: v.groupDefaultItem,
+                                ...(v.priceData &&
+                                typeof v.priceData === "object"
+                                  ? { priceData: { value: v.priceData.value } }
+                                  : {}),
+                                availableInStore: v.availableInStore,
+                                purchasable: v.purchasable,
+                              })),
+                          }
+                        : {}),
                     }))
                 : g.swapList,
             }
@@ -572,6 +593,93 @@
         })
       );
     });
+  });
+
+  async function replaceCartRecords(records) {
+    if (EXCLUDED_CART_PATH.test(location.pathname)) {
+      return {
+        ok: false,
+        error: "Leave checkout/account pages before updating the cart.",
+      };
+    }
+    if (!Array.isArray(records)) {
+      return { ok: false, error: "Cart replacement records must be an array." };
+    }
+    if (typeof indexedDB.databases === "function") {
+      const databases = await indexedDB.databases();
+      if (!databases.some((database) => database.name === "cart")) {
+        return {
+          ok: false,
+          error:
+            "Add at least one item on Taco Bell first so the cart database exists.",
+        };
+      }
+    }
+    const db = await new Promise((resolve, reject) => {
+      const req = indexedDB.open("cart");
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () =>
+        reject(req.error || new Error("Could not open the cart database."));
+    });
+    try {
+      if (!db.objectStoreNames.contains("cart")) {
+        return { ok: false, error: "Cart object store is absent." };
+      }
+      const previousRecords = await new Promise((resolve, reject) => {
+        const read = db
+          .transaction("cart", "readonly")
+          .objectStore("cart")
+          .getAll();
+        read.onsuccess = () => resolve(safeDiscoveryValue(read.result));
+        read.onerror = () =>
+          reject(read.error || new Error("Could not read the existing cart."));
+      });
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction("cart", "readwrite");
+        const store = tx.objectStore("cart");
+        store.clear();
+        for (const record of records) store.put(record);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () =>
+          reject(tx.error || new Error("Could not update the cart database."));
+        tx.onabort = () =>
+          reject(tx.error || new Error("Cart update transaction aborted."));
+      });
+      return {
+        ok: true,
+        previousRecords,
+        storeId: selectedStoreId(),
+        writtenCount: records.length,
+      };
+    } finally {
+      db.close();
+    }
+  }
+
+  window.addEventListener(CART_WRITE_EVENT, (event) => {
+    const requestId = event.detail?.requestId || null;
+    replaceCartRecords(event.detail?.records)
+      .then((result) => {
+        window.dispatchEvent(
+          new CustomEvent(CART_WRITE_RESULT_EVENT, {
+            detail: { requestId, ...result },
+          })
+        );
+      })
+      .catch((error) => {
+        window.dispatchEvent(
+          new CustomEvent(CART_WRITE_RESULT_EVENT, {
+            detail: {
+              requestId,
+              ok: false,
+              error:
+                error instanceof Error
+                  ? error.message
+                  : "Could not update the cart.",
+            },
+          })
+        );
+      });
   });
 
   window.addEventListener(CRAWL_EVENT, async (event) => {

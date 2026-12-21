@@ -112,7 +112,8 @@ export function normalizeTacoBellMenu(
       available: product.availableInStore === true,
       purchasable: product.purchasable === true,
       configurationStatus: rule ? "verified" : "unverified",
-      pricingStatus: pricing ? "live" : "incomplete",
+      pricingStatus:
+        pricing || rule?.selectionMode === "fixed" ? "live" : "incomplete",
       selectionMode: rule?.selectionMode || null,
       fulfillment: { fixedItems: [], slots },
     };
@@ -209,9 +210,15 @@ function ensureItem(items, product, sourceCode, fallback, menuSnapshot) {
 
 function modifierCapabilities(product, sourceId, menuSnapshot) {
   const detailKey = String(product?.code ?? sourceId);
+  const parentCode =
+    product?.parentCode == null ? null : String(product.parentCode);
   const detail =
     menuSnapshot.productDetails?.[detailKey] ||
-    menuSnapshot.productDetails?.[String(sourceId).replace(/Main$/, "")];
+    menuSnapshot.productDetails?.[String(sourceId).replace(/Main$/, "")] ||
+    (parentCode
+      ? menuSnapshot.productDetails?.[parentCode] ||
+        menuSnapshot.productDetails?.[parentCode.replace(/Main$/, "")]
+      : null);
   const capabilities = [];
   for (const group of detail?.optionGroups || []) {
     for (const option of group.options || []) {
@@ -391,6 +398,7 @@ function normalizeSlotChoice(
       : pricingSource === "live" || isInsertedDefault
         ? 0
         : null,
+    isGroupDefault: choice.groupDefaultItem === true,
   };
 }
 

@@ -5,6 +5,8 @@ const CART_DISCOVERY_CONTROL_EVENT = "__tb_cart_discovery_control__";
 const CART_DISCOVERY_EVENT = "__tb_cart_discovery_capture__";
 const CART_READ_EVENT = "__tb_cart_read__";
 const CART_SNAPSHOT_EVENT = "__tb_cart_snapshot__";
+const CART_WRITE_EVENT = "__tb_cart_write__";
+const CART_WRITE_RESULT_EVENT = "__tb_cart_write_result__";
 
 function relay(message) {
   // Page-originated telemetry has no caller waiting for a response. A reload can
@@ -29,6 +31,10 @@ window.addEventListener(CART_DISCOVERY_EVENT, (event) => {
 
 window.addEventListener(CART_SNAPSHOT_EVENT, (event) => {
   relay({ type: "cart-snapshot", capture: event.detail });
+});
+
+window.addEventListener(CART_WRITE_RESULT_EVENT, (event) => {
+  relay({ type: "cart-write-result", result: event.detail });
 });
 
 chrome.runtime.onMessage.addListener((message) => {
@@ -58,6 +64,16 @@ chrome.runtime.onMessage.addListener((message) => {
     window.dispatchEvent(
       new CustomEvent(CART_READ_EVENT, {
         detail: { requestId: message.requestId || null },
+      })
+    );
+  }
+  if (message.type === "write-cart") {
+    window.dispatchEvent(
+      new CustomEvent(CART_WRITE_EVENT, {
+        detail: {
+          requestId: message.requestId || null,
+          records: message.records,
+        },
       })
     );
   }

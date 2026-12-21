@@ -1,4 +1,4 @@
-/** Exact branch-and-bound set-cover solver over cart candidate fulfillments. */
+/** Exact branch-and-bound multiset-cover solver over cart candidate fulfillments. */
 export function solveCartCandidates(cart, candidateResult) {
   if (candidateResult?.status !== "ready")
     return blocked(candidateResult?.blockers || ["Candidates are not ready."]);
@@ -9,41 +9,67 @@ export function solveCartCandidates(cart, candidateResult) {
   ) {
     return blocked(["Combo configuration search exceeded the safety limit."]);
   }
-  const units = expandDemands(cart.demands || []);
-  if (!units.length) return blocked(["Cart has no demands."]);
+  const demands = (cart.demands || []).filter(
+    (demand) => Number.isInteger(demand.quantity) && demand.quantity > 0
+  );
+  if (!demands.length) return blocked(["Cart has no demands."]);
+
+  const { units, demandOffsets } = expandDemandsWithOffsets(demands);
+  const demandIndexById = new Map(
+    demands.map((demand, index) => [demand.id, index])
+  );
   const rawOptions = candidateResult.candidates
     .filter((candidate) => Number.isInteger(candidate.price?.optimizationCents))
-    .flatMap((candidate) => coverageOptions(candidate, units));
-  const options = pruneDominatedOptions(rawOptions);
-  const fullMask = (1n << BigInt(units.length)) - 1n;
-  const byUnit = units.map((_, index) =>
-    options.filter((option) => (option.mask & (1n << BigInt(index))) !== 0n)
+    .flatMap((candidate) =>
+      coverageCountOptions(candidate, demands, demandIndexById)
+    );
+  const options = pruneDominatedCountOptions(rawOptions);
+  const byDemand = demands.map((_, index) =>
+    options.filter((option) => option.counts[index] > 0)
   );
-  if (byUnit.some((entries) => !entries.length))
+  if (byDemand.some((entries) => !entries.length))
     return blocked(["At least one cart demand has no priced candidate."]);
 
+  const initialRemaining = demands.map((demand) => demand.quantity);
   let best = null;
   const seen = new Map();
-  const visit = (remaining, cost, selections) => {
+  const visit = (remaining, cost, steps) => {
     if (best && cost >= best.cost) return;
-    if (remaining === 0n) {
-      best = { cost, selections };
+    if (isZeroVector(remaining)) {
+      best = { cost, steps };
       return;
     }
-    const unit = hardestUnit(remaining, byUnit);
-    for (const option of byUnit[unit]) {
-      const covered = option.mask & remaining;
-      if (!covered) continue;
-      const next = remaining & ~covered;
+    const demandIndex = hardestDemand(remaining, byDemand);
+    for (const option of byDemand[demandIndex]) {
+      const next = remaining.map((value, index) =>
+        value > option.counts[index] ? value - option.counts[index] : 0
+      );
       const nextCost = cost + option.candidate.price.optimizationCents;
-      if (seen.get(next) != null && seen.get(next) <= nextCost) continue;
-      seen.set(next, nextCost);
-      visit(next, nextCost, [...selections, { option, covered }]);
+      if (best && nextCost >= best.cost) continue;
+      const stateKey = next.join(",");
+      if (seen.get(stateKey) != null && seen.get(stateKey) <= nextCost)
+        continue;
+      seen.set(stateKey, nextCost);
+      const fulfilledDemands = [];
+      for (let index = 0; index < demands.length; index += 1) {
+        const take = remaining[index] - next[index];
+        if (take <= 0) continue;
+        const alreadyDone = demands[index].quantity - remaining[index];
+        for (let offset = 0; offset < take; offset += 1) {
+          fulfilledDemands.push(
+            units[demandOffsets[index] + alreadyDone + offset]
+          );
+        }
+      }
+      visit(next, nextCost, [
+        ...steps,
+        { candidate: option.candidate, fulfilledDemands },
+      ]);
     }
   };
-  visit(fullMask, 0, []);
+  visit(initialRemaining, 0, []);
   if (!best) return blocked(["No candidate combination covers the cart."]);
-  const modifierCents = computeModifierCents(cart.demands || []);
+  const modifierCents = computeModifierCents(demands);
   return {
     status: "optimal",
     optimizationCents: best.cost,
@@ -51,35 +77,39 @@ export function solveCartCandidates(cart, candidateResult) {
     estimatedTotalCents:
       modifierCents == null ? null : best.cost + modifierCents,
     modifierPricePolicy: "invariant-excluded",
-    selections: summarize(best.selections, units),
+    selections: summarizeSteps(best.steps),
+    instances: best.steps,
     exploredStates: seen.size,
   };
 }
 
-function pruneDominatedOptions(options) {
-  const bestByMask = new Map();
+function pruneDominatedCountOptions(options) {
+  const bestByKey = new Map();
   for (const option of options) {
-    const existing = bestByMask.get(option.mask);
+    const key = option.counts.join(",");
+    const existing = bestByKey.get(key);
     if (
       !existing ||
       option.candidate.price.optimizationCents <
         existing.candidate.price.optimizationCents ||
       (option.candidate.price.optimizationCents ===
         existing.candidate.price.optimizationCents &&
-        option.candidate.id.localeCompare(existing.candidate.id) < 0)
+        String(option.candidate.id).localeCompare(
+          String(existing.candidate.id)
+        ) < 0)
     ) {
-      bestByMask.set(option.mask, option);
+      bestByKey.set(key, option);
     }
   }
-  const unique = [...bestByMask.values()];
+  const unique = [...bestByKey.values()];
   return unique.filter(
     (option, index) =>
       !unique.some(
         (other, otherIndex) =>
           otherIndex !== index &&
-          (option.mask & other.mask) === option.mask &&
           other.candidate.price.optimizationCents <=
-            option.candidate.price.optimizationCents
+            option.candidate.price.optimizationCents &&
+          option.counts.every((count, i) => count <= other.counts[i])
       )
   );
 }
@@ -100,84 +130,144 @@ function computeModifierCents(demands) {
   return total;
 }
 
-function coverageOptions(candidate, units) {
+function coverageCountOptions(candidate, demands, demandIndexById) {
   const buckets = new Map();
   for (const match of candidate.demandMatches || []) {
+    const dIdx = demandIndexById.get(match.demandId);
+    if (dIdx == null) continue;
     const key = match.fulfillmentKey || `${match.itemId}:${match.demandId}`;
-    const bucket = buckets.get(key) || { capacity: match.quantity, mask: 0n };
-    for (let index = 0; index < units.length; index += 1)
-      if (units[index].demandId === match.demandId)
-        bucket.mask |= 1n << BigInt(index);
+    const offered = Number.isInteger(match.offeredQuantity)
+      ? match.offeredQuantity
+      : match.quantity;
+    const bucket = buckets.get(key) || {
+      capacity: offered,
+      byDemand: new Map(),
+    };
+    bucket.capacity = Math.max(bucket.capacity, offered);
+    const maxTake = Math.min(demands[dIdx].quantity, match.quantity);
+    bucket.byDemand.set(
+      dIdx,
+      Math.max(bucket.byDemand.get(dIdx) || 0, maxTake)
+    );
     buckets.set(key, bucket);
   }
-  let masks = new Set([0n]);
+
+  let vectors = new Map();
+  const zero = new Array(demands.length).fill(0);
+  vectors.set(zero.join(","), zero);
+
   for (const bucket of buckets.values()) {
-    const next = new Set();
-    for (const prior of masks)
-      for (const subset of subsets(bucket.mask & ~prior, bucket.capacity))
-        next.add(prior | subset);
-    masks = next;
+    const entries = [...bucket.byDemand.entries()];
+    if (!entries.length) continue;
+    const allocs = bucketAllocations(entries, bucket.capacity);
+    const nextVectors = new Map();
+    for (const prior of vectors.values()) {
+      for (const alloc of allocs) {
+        const next = prior.slice();
+        for (const [dIdx, take] of alloc) {
+          next[dIdx] = Math.min(demands[dIdx].quantity, next[dIdx] + take);
+        }
+        nextVectors.set(next.join(","), next);
+      }
+    }
+    vectors = nextVectors;
   }
-  const maximal = [...masks].filter(
-    (mask) =>
-      mask &&
-      ![...masks].some((other) => other !== mask && (other | mask) === other)
+
+  const nonZero = [...vectors.values()].filter((vec) => !isZeroVector(vec));
+  const maximal = nonZero.filter(
+    (vec, index) =>
+      !nonZero.some(
+        (other, otherIndex) =>
+          otherIndex !== index &&
+          vec.every((value, i) => value <= other[i]) &&
+          vec.some((value, i) => value < other[i])
+      )
   );
-  return maximal.map((mask) => ({ candidate, mask }));
+  return maximal.map((counts) => ({ candidate, counts }));
 }
 
-function* subsets(mask, capacity) {
-  let subset = mask;
-  while (true) {
-    if (bitCount(subset) <= capacity) yield subset;
-    if (subset === 0n) return;
-    subset = (subset - 1n) & mask;
+function bucketAllocations(entries, capacity) {
+  const allocs = [[]];
+  if (entries.length === 1) {
+    const [dIdx, maxTake] = entries[0];
+    const take = Math.min(capacity, maxTake);
+    if (take > 0) allocs.push([[dIdx, take]]);
+    return allocs;
   }
+  const current = [];
+  const visit = (position, remainingCapacity, skippedAny) => {
+    if (position === entries.length) {
+      if (current.length > 0 && (!skippedAny || remainingCapacity === 0)) {
+        allocs.push(current.slice());
+      }
+      return;
+    }
+    const [dIdx, maxTake] = entries[position];
+    const upper = Math.min(maxTake, remainingCapacity);
+    for (let take = upper; take >= 0; take -= 1) {
+      if (take > 0) current.push([dIdx, take]);
+      visit(position + 1, remainingCapacity - take, skippedAny || take < maxTake);
+      if (take > 0) current.pop();
+    }
+  };
+  visit(0, capacity, false);
+  return allocs;
 }
 
-function expandDemands(demands) {
-  return demands.flatMap((demand) =>
-    Array.from({ length: demand.quantity }, (_, position) => ({
-      demandId: demand.id,
-      position,
-      modifiers: demand.modifiers || [],
-    }))
-  );
+function expandDemandsWithOffsets(demands) {
+  const units = [];
+  const demandOffsets = [];
+  for (const demand of demands) {
+    demandOffsets.push(units.length);
+    for (let position = 0; position < demand.quantity; position += 1) {
+      units.push({
+        demandId: demand.id,
+        position,
+        modifiers: demand.modifiers || [],
+      });
+    }
+  }
+  return { units, demandOffsets };
 }
 
-function hardestUnit(remaining, byUnit) {
+function isZeroVector(vector) {
+  return vector.every((value) => value === 0);
+}
+
+function hardestDemand(remaining, byDemand) {
   let selected = -1;
   let fewest = Infinity;
-  for (let index = 0; index < byUnit.length; index += 1)
-    if (remaining & (1n << BigInt(index)) && byUnit[index].length < fewest) {
+  let largestRemaining = -1;
+  for (let index = 0; index < byDemand.length; index += 1) {
+    if (remaining[index] <= 0) continue;
+    const count = byDemand[index].length;
+    if (
+      count < fewest ||
+      (count === fewest && remaining[index] > largestRemaining)
+    ) {
       selected = index;
-      fewest = byUnit[index].length;
+      fewest = count;
+      largestRemaining = remaining[index];
     }
+  }
   return selected;
 }
 
-function summarize(selections, units) {
+function summarizeSteps(steps) {
   const result = new Map();
-  for (const { option, covered } of selections) {
-    const entry = result.get(option.candidate.id) || {
-      candidate: option.candidate,
+  for (const step of steps) {
+    const entry = result.get(step.candidate.id) || {
+      candidate: step.candidate,
       quantity: 0,
       fulfilledDemands: [],
     };
     entry.quantity += 1;
-    for (let index = 0; index < units.length; index += 1)
-      if (covered & (1n << BigInt(index)))
-        entry.fulfilledDemands.push(units[index]);
-    result.set(option.candidate.id, entry);
+    entry.fulfilledDemands.push(...step.fulfilledDemands);
+    result.set(step.candidate.id, entry);
   }
   return [...result.values()];
 }
 
-function bitCount(mask) {
-  let count = 0;
-  for (let value = mask; value; value >>= 1n) count += Number(value & 1n);
-  return count;
-}
 function blocked(blockers) {
   return { status: "blocked", blockers, selections: [] };
 }

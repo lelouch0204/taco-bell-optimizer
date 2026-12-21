@@ -437,4 +437,76 @@ assert.equal(boxSolution.status, "optimal");
 assert.equal(boxSolution.optimizationCents, 700);
 assert.equal(boxSolution.selections[0].candidate.offerId, "example:offer:box");
 
+// Drink filler prefers $0.00 + isGroupDefault: true over +$1.50 Agua Refresca
+// and +$0.20 Large Pepsi or non-default $0.00 drinks.
+const drinkOrderMenu = structuredClone(boxMenu);
+drinkOrderMenu.items["example:item:agua"] = {
+  id: "example:item:agua",
+  sourceId: "agua",
+  name: "Agua Refresca",
+  modifierCapabilities: [],
+};
+drinkOrderMenu.items["example:item:pepsi-large"] = {
+  id: "example:item:pepsi-large",
+  sourceId: "pepsi-large",
+  name: "Pepsi - Large",
+  modifierCapabilities: [],
+};
+drinkOrderMenu.items["example:item:alt-free"] = {
+  id: "example:item:alt-free",
+  sourceId: "alt-free",
+  name: "Non-Default Free Drink",
+  modifierCapabilities: [],
+};
+drinkOrderMenu.items["example:item:pepsi-med"] = {
+  id: "example:item:pepsi-med",
+  sourceId: "pepsi-med",
+  name: "Pepsi - Medium",
+  modifierCapabilities: [],
+};
+drinkOrderMenu.offers["example:offer:box"].fulfillment.slots[0].choices = [
+  {
+    itemId: "example:item:agua",
+    sourceId: "agua",
+    name: "Agua Refresca",
+    available: true,
+    purchasable: true,
+    surchargeCents: 150,
+    isGroupDefault: true,
+  },
+  {
+    itemId: "example:item:pepsi-large",
+    sourceId: "pepsi-large",
+    name: "Pepsi - Large",
+    available: true,
+    purchasable: true,
+    surchargeCents: 20,
+    isGroupDefault: false,
+  },
+  {
+    itemId: "example:item:alt-free",
+    sourceId: "alt-free",
+    name: "Non-Default Free Drink",
+    available: true,
+    purchasable: true,
+    surchargeCents: 0,
+    isGroupDefault: false,
+  },
+  {
+    itemId: "example:item:pepsi-med",
+    sourceId: "pepsi-med",
+    name: "Pepsi - Medium",
+    available: true,
+    purchasable: true,
+    surchargeCents: 0,
+    isGroupDefault: true,
+  },
+];
+const drinkOrderCandidates = generateCartCandidates(drinkOrderMenu, boxCart);
+const drinkOrderBox = drinkOrderCandidates.candidates.find(
+  (candidate) => candidate.offerId === "example:offer:box"
+);
+assert.equal(drinkOrderBox.price.optimizationCents, 700);
+assert.equal(drinkOrderBox.selections[0].choiceSourceId, "pepsi-med");
+
 console.log("Cart-specific candidate-generation checks passed.");
